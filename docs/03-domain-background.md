@@ -29,14 +29,21 @@ Use this file for pitch claims and for choosing model features. Each claim carri
 | **Warmer outdoor temperature was associated with worse cognition** (processing speed, memory) within the same patients (longitudinal n = 45, r = −0.39); no such effect in controls | Leavitt et al., *Neurology* 2012;78(13):964–8 |
 | **Fatigue was higher in summer than in winter** and was significantly related to outdoor temperature (258 patients, 572 visits) | Grothe et al., *Front Neurol* 2022 ⚠️ |
 | In a real-world smartphone study, **local temperature was associated with performance** on finger tapping, DSST and finger-to-nose. The **most reported trigger was high ambient temperature (52.3%)**, ahead of stress and late bedtime | elevateMS, Pratap et al., *JMIR mHealth uHealth* 2020;8(10):e22108 |
-| MS clinic visits were most strongly associated with the **standard deviation of temperature**, meaning **day-to-day variability** rather than the level. This supports the proposal's "sudden temperature changes" | Heat exposure & MS, regional and temporal analysis, 2021 (PubMed 34199394) ⚠️ |
-| Climate change affects the incidence and severity of many nervous-system conditions, especially through temperature extremes | Sisodiya et al., *Lancet Neurol* 2024 (PubMed 38760101) |
-| Global warming is linked to worsening MS, stroke, epilepsy, Alzheimer's and Parkinson's (the proposal's citation) | Moebus et al., *iScience* 27:108965 (2024), doi:10.1016/j.isci.2024.108965 (not independently checked) |
+| **Case-crossover study of 533,066 MS clinic visits** (US veterans, 2010–2013, NOAA/NCDC weather, 8 climate zones). Daily weather was computed from stations within 0.75° of each clinic, with lags of **up to 30 days**. Visits were **9% more likely in March–October** than in winter (OR 1.089, 95% CI 1.076–1.103). The **standard deviation of temperature (variability)** was the strongest predictor nationally and regionally, and **temperature × humidity** (a heat-index proxy) was also significant. This supports "sudden temperature changes". Data confidential | Chacko, Patel, Galor & Kumar, *Int J Environ Res Public Health* 2021;18(11):5962, doi:10.3390/ijerph18115962 (PMC8199586) |
+| **Tropical nights** (days with minimum temperature above 20 °C) were associated with **MRI inflammatory activity** (gadolinium-enhancing lesions) on the Spanish Mediterranean coast: **OR 1.06 per tropical night/month** (95% CI 1.03–1.10, p = 0.001), adjusted for age, sex and disease duration. Activity was non-uniform across months (χ² = 25.457, p = 0.008), peaking in July (31.3% of MRIs) and August (46.2%). **No association** with mean temperature, pressure, rain or UVB. Retrospective: 51 RRMS patients, 238 MRIs, 2012–2016, monthly AEMET data from the Castellón/Almassora station. ⚠️ Note: this is *real* disease activity (relapse territory), not pseudo-relapses | Romero del Rincón et al., *Mult Scler Relat Disord* 2024;92:106164, doi:10.1016/j.msard.2024.106164. PDF in the repo: `1-s2.0-S2211034824007405-main.pdf` |
+| Climate change affects the incidence and severity of many nervous-system conditions, especially through temperature extremes. This is **probably the real source** of the brief's "climate angle" statement (see the correction below) | Sisodiya et al., *Lancet Neurol* 2024 (PubMed 38760101) |
+| **Perceived fatigue predicted from an arm-worn wearable**: 51 MS + 23 controls, two weeks, more than 5 VAS ratings a day (>3,700 ratings). **Interpretable GAMs** on per-participant-normalised signals. Physical activity, heart rate and sympathetic/parasympathetic activity (awake and asleep) relate to fatigue. Predictors also included daily routine and **weather**. MS state fatigue is harder to model, partly because of autonomic (ANS) dysfunction. **This is the brief's citation ³ on slide 4** and very likely the "biomarker study" behind the synthetic dataset | Moebus, Gashi, Hilty, Oldrati, PHRT consortium, Holz, *iScience* 2024;27(2):108965, doi:10.1016/j.isci.2024.108965 (PMC10867654) |
+
+> **Correction to the brief (slide 4, footnote ³):** the brief attributes the "climate angle" (global warming worsens MS, stroke, epilepsy,
+> Alzheimer's, Parkinson's) and the "skin temperature" limit to *Moebus et al., iScience 27, 108965*. That DOI is actually the **wearable
+> fatigue-biomarker study** above, not a climate review. The climate statement matches Sisodiya et al., *Lancet Neurol* 2024, and the
+> skin-vs-core temperature limit matches Christogianni et al. 2018. Cite the right papers in our pitch, and mention it to the mentors politely.
 | Relapses follow a **seasonal** cycle that peaks in early spring and dips in autumn, and the cycle depends on latitude (32,762 relapses, 9,811 patients, 30 countries) | Spelman et al., *Ann Neurol* 2014;76(6):880–890 (MSBase) |
 
 ## 4. Humidity and barometric pressure: weak and mixed evidence
 - Polish retrospective study (80 patients): high temperature, **low humidity** and **variable pressure** went with relapses ⚠️.
-- Miami VA study: more MS clinic visits in warmer, **humid** months ⚠️.
+- Miami VA study (Chacko et al. 2021, see §3): more MS clinic visits in warmer months. The **temperature × humidity** interaction was significant, though temperature *variability* mattered most.
+- Castellón MRI study (Romero del Rincón 2024, see §3): **no** association between MRI activity and monthly pressure, rain or UVB.
 - Iranian study (~2,000 patients): humidity and temperature were **not** significantly related to clinic visits ⚠️.
 - The barometric-pressure mechanism is speculative.
 - **Implication:** include humidity, pressure and daylight as *candidate* features (the proposal asks for them). Let each person's model
@@ -75,7 +82,9 @@ time of day (if intra-day), menstrual cycle (some people report it; optional ⚠
 - Leavitt 2012: <https://pubmed.ncbi.nlm.nih.gov/22402861/> · <https://pmc.ncbi.nlm.nih.gov/articles/PMC3310313>
 - Front Neurol 2022 entry (seasonal fatigue / fatigue measurement; match it to Grothe or Block before citing): <https://doaj.org/article/5952a69ae00742b795a1039d46e18a84>
 - elevateMS: <https://pmc.ncbi.nlm.nih.gov/articles/PMC7655470>
-- Heat exposure & MS (temperature SD): <https://pubmed.ncbi.nlm.nih.gov/34199394/>
+- Heat exposure & MS (temperature SD), Chacko et al. 2021: <https://pmc.ncbi.nlm.nih.gov/articles/PMC8199586/> · doi:10.3390/ijerph18115962
+- Tropical nights & MRI activity, Romero del Rincón et al. 2024: <https://doi.org/10.1016/j.msard.2024.106164> (PDF in the repo root)
+- Wearable fatigue biomarkers, Moebus et al. 2024: <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10867654/> · open data: <https://zenodo.org/records/10497826>
 - Lancet Neurology 2024: <https://pubmed.ncbi.nlm.nih.gov/38760101/>
 - Spelman 2014: <https://cris.maastrichtuniversity.nl/en/publications/seasonal-variation-of-relapse-rate-in-multiple-sclerosis-is-latit/>
 - Humidity/pressure: <https://www.mdpi.com/2077-0383/14/22/7960> · <https://www.publichealth.med.miami.edu/news/news-releases/2021/researcher-examines-extreme-heat-multiple-sclerosis-link/index.html> · <https://pmc.ncbi.nlm.nih.gov/articles/PMC2988761>

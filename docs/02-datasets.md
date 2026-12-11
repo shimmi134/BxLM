@@ -7,6 +7,7 @@ Status legend: ✅ checked online on 2026-12-11 · ⚠️ partly checked / needs
 | Need | Use first | Why |
 |---|---|---|
 | Train / demo the prediction model | **Organisers' synthetic dataset** ❓ | It is the main challenge and what judges expect |
+| **Real daily MS fatigue + wearables (closest open match)** | **ETH Zurich MS dataset, Zenodo 10497826** ✅ | Open, CC BY 4.0. Fatigue 1–10 several times a day with real timestamps, plus arm-sensor activity, HRV, skin temperature, air pressure. Same team as the "biomarker study" the brief cites. See §1.3 |
 | Weather for any place and date (history) | **Open-Meteo Historical API** ✅ | No key; has temp, humidity, pressure, daylight; CC BY 4.0 |
 | Weather for "tomorrow" (the alert) | **Open-Meteo Forecast API** ⚠️ | Same variable names as the history API |
 | Official Catalan station data (credibility) | **Meteocat XEMA on Transparència Catalunya (Socrata)** ✅ | Real station records; open licence; no key for the Socrata copy |
@@ -53,7 +54,68 @@ Status legend: ✅ checked online on 2026-12-11 · ⚠️ partly checked / needs
 - Useful as a real-data check: *do digital test scores vary by season or temperature?* Or as an example of real
   adherence curves for the pitch.
 
-### 1.3 Historical weather ❓ (format unknown) + our own sources below
+### 1.3 Open datasets with the kind of data we use (found 2026-12-11)
+
+**No public dataset has everything at once** (daily fatigue + sleep + stress + activity + the person's local weather + costs).
+These are the closest, best first:
+
+#### ⭐ ETH Zurich / PHRT MS dataset: "Modeling Multiple Sclerosis using Mobile and Wearable Sensor Data" ✅
+- **Where:** <https://zenodo.org/records/10497826> (doi:10.5281/zenodo.10497826). **Open access, CC BY 4.0** (attribution required).
+  Published 2024-01-12 by Gashi, Oldrati, **Moebus**, Hilty, … Holz (ETH Zurich, University Hospital Zurich).
+- **Who:** the record says **74 people with MS + 30 healthy controls** in free-living conditions (Switzerland). The zip holds **97 participant
+  folders** with pseudonymous names (e.g. `calgary/`, `valencia/`). Not every participant has every file.
+- **Size:** a single `Dataset.zip` of **~2.95 GB**. The big files are the 1 Hz sensor streams (~60–115 MB per person each).
+  For a hackathon, `fatigueVAS.csv`, `hrv_segments.csv`, `everion_walks.csv` and daily aggregates of `algo1`/`rawBoard` are enough.
+- **Contents** (from the zip's file list and `Readme.txt`, read on 2026-12-11):
+
+| File (per participant) | What it holds | Our use |
+|---|---|---|
+| `fatigueVAS.csv` (95 folders) | `counter, phone_counter, userID, value, timestamp`. **Fatigue VAS 1 (none) – 10 (extreme)**, several times a day. Unix timestamps are **real dates** (e.g. 2021-05-19 → 2021-06-01) | **Target** (R1/R3) |
+| `algo1.csv` | Everion arm sensor at 1 Hz: `activity` (accelerometer magnitude), `classActivity` (0 undefined, 1 resting, 10 bicycle, 11 running, 12 walking) | Activity / exertion features |
+| `algo2.csv` | 1 Hz: `energy` (estimated energy expenditure; its reliability is unknown). Ignore its `hrv` column | Exertion |
+| `hrv_segments.csv` | HRV features on high-quality 5-min segments (`start_time`, …) | Stress / autonomic proxy, sleep-period HRV |
+| `rawBoard.csv` | 1 Hz on-device sensors: **`objectTemp` (skin temperature)**, **`mBar` (air pressure)**, `eda` (skin conductance) | Skin temperature (the brief's "proxy" debate), barometric pressure, stress proxy |
+| `everion_walks.csv` | Pre-processed walks (`consecutive` = walk id) | Mobility |
+| `accelerometer.csv`, `lockunlock.csv`, `tappingTask.csv` | Phone accelerometer (1 Hz), screen lock/unlock events (`isLock`), raw tapping-task taps | Behaviour, sleep/wake proxy (first unlock), dexterity |
+| `stress.csv` (14 folders), `tiredness.csv` (11 folders) | Extra self-reports for a subset | Stress label for a few people |
+| `Dataset/Patient_health_info.xlsx` | MS yes/no, **EDSS**, **FSMC** (fatigue scale) | Cohort description, cost buckets by EDSS |
+
+- **What it lacks:** **no location field**, so weather must be joined from the date with an assumed Zurich-area location
+  (Open-Meteo) ⚠️. Say this is an approximation. There's no explicit sleep diary (the Readme mentions a `userActivity.csv` label map with "Sleeping",
+  but that file wasn't in the zip listing), and **no costs**.
+- **Companion papers (cite them):**
+  - Gashi et al., *npj Digital Medicine* 2024, doi:10.1038/s41746-024-01025-8 (PMC10928076). 55 PwMS + 24 controls, 489 days in total,
+    distinguishing MS, disability and fatigue levels from phone and wearable features.
+  - **Moebus et al., *iScience* 2024;27(2):108965, doi:10.1016/j.isci.2024.108965** (PMC10867654), "Meaningful digital biomarkers derived from
+    wearable sensors to predict daily fatigue in MS patients and healthy controls". 51 MS + 23 controls, two weeks, **more than 5 fatigue ratings a day**
+    (>3,700 ratings). **Interpretable GAMs** on per-participant-normalised signals. Predictors included physical activity, heart rate, sympathetic and
+    parasympathetic activity, daily routine **and the weather**. State fatigue was harder to model in MS, partly because of autonomic dysfunction. The paper says
+    *its* data is available only on request with a data-sharing agreement, but the Zenodo record above is open.
+  - ⚠️ **This is almost certainly the "biomarker study" the organisers calibrated the synthetic dataset on.** The brief cites exactly this DOI on slide 4.
+    Confirm with the mentors (see `06-open-questions.md`). If so, the open Zenodo data is the real-world counterpart of the synthetic set.
+
+#### BarKA-MS: Fitbit and fatigue data during and after rehabilitation ✅
+- **Where:** <https://zenodo.org/records/17485784> (doi:10.5281/zenodo.17485784). **Open, CC BY 4.0**, published 2025-10-30 (Baumer, von Wyl,
+  Gonzenbach, Haag, Sieber; University of Zurich / Valens Clinics, Switzerland).
+- **Files:** `BarKA_MS_Fitbit_data_anonymized.csv` (196 MB) and `BarKA_MS_basic_clinical_data_anonymized.csv`.
+  - Fitbit (Inspire HR, **minute by minute**): `fakeID, fakeTime, WeekDay, Steps, HeartRate, SleepStage` (1 light, 2 REM, 3 deep), `Phase` (Rehabilitation/Home).
+  - Clinical: `fakeID, Sex, Age, EDSS`, **FSMC** fatigue (total, cognitive, motor) at **weeks 0, 4 and 8 only**.
+- **Limits:** **dates are shifted for anonymity** (time of day and weekday kept), so **no weather join is possible**. Fatigue is measured only 3 times,
+  so it's **not usable for daily prediction**. It is useful for realistic sleep and activity patterns of people with MS, and for "does activity relate to
+  fatigue change".
+- People: the related study monitored 45 people with MS for up to 8 weeks ⚠️ (from a search summary; count it from the file).
+
+#### Studies with the right data but **not public** (cite them, don't plan on the data)
+| Study | Data | Access |
+|---|---|---|
+| Chacko et al. 2021 (US veterans), PMC8199586 | 533,066 MS clinic visits + daily weather, 2010–2013 | **Confidential** (Miami VA IRB) |
+| Romero del Rincón et al. 2024 (Castellón, Spain) | 51 RRMS patients, 238 MRIs + monthly AEMET weather | Retrospective hospital data, not shared |
+| MSLife (ACM IMWUT 2022, doi:10.1145/3494970) | Wearable + daily symptom diary (fatigue, sleep quality) | Not stated |
+| RADAR-CNS MS (Italy, Spain, Denmark) | Fitbit + smartphone passive data | Consortium only |
+| FITriMS (UCSF) | Year-long Fitbit step counts, 95 PwMS | UCSF platform; ask the authors |
+| Powell et al. 2017 EMA (UK) | Fatigue 6 times a day for 4 days | Not public |
+
+### 1.4 Historical weather ❓ (format unknown) + our own sources below
 Organisers promise temperature, humidity, pressure and daylight hours. If their file lacks a variable or a location,
 use the sources in section 2.
 
@@ -161,6 +223,9 @@ PRO-ACT is the realistic one. It shows ALSFRS-R decline curves and could motivat
 ---
 
 ## Sources
+- ETH Zurich MS dataset (Zenodo): <https://zenodo.org/records/10497826> · Gashi et al. npj Digit Med 2024: <https://www.nature.com/articles/s41746-024-01025-8> · Moebus et al. iScience 2024: <https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10867654/>
+- BarKA-MS (Zenodo): <https://zenodo.org/records/17485784>
+- Chacko et al. 2021 (data confidential): <https://pmc.ncbi.nlm.nih.gov/articles/PMC8199586/> · MSLife: <https://dl.acm.org/doi/pdf/10.1145/3494970> · RADAR-CNS MS wearables: <https://arxiv.org/pdf/2112.11903>
 - Floodlight Open Kaggle mirror: <https://www.kaggle.com/datasets/kmader/floodlight-ms-dataset>
 - Floodlight Open, Sci Rep 2024: <https://www.nature.com/articles/s41598-023-49299-4> · Genentech: <https://www.gene.com/stories/floodlight-open> · adherence: <https://multiplesclerosisnewstoday.com/news-posts/2024/01/19/floodlight-smartphone-app-helps-monitor-ms-but-adherence-poor/>
 - elevateMS, Pratap et al., JMIR mHealth uHealth 2020;8(10):e22108: <https://pmc.ncbi.nlm.nih.gov/articles/PMC7655470> · catalogue entry: <https://datasets.paloaltohealthlabs.com/datasets/elevatems-public-researcher-portal-synapse-syn21140362-smartphone-remote-monitor-1145040c4022>

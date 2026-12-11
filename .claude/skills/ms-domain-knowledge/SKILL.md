@@ -17,7 +17,13 @@ regulation). Claims marked ⚠️ there come from abstracts; tell the teammate t
   (Christogianni 2018). Cold intolerance also exists.
 - **Evidence that heat matters:** warmer days bring worse cognition within patients (Leavitt, *Neurology* 2012). Fatigue is higher in summer and related to
   outdoor temperature (Grothe 2022 ⚠️). In elevateMS, local temperature was associated with smartphone test performance and heat was the top
-  self-reported trigger (52.3%). Temperature **variability** (SD) was the strongest correlate of MS clinic visits (2021 ⚠️), which supports "sudden changes".
+  self-reported trigger (52.3%). Temperature **variability** (SD) was the strongest correlate of 533,066 MS clinic visits, and temperature × humidity
+  also mattered (Chacko 2021, PMC8199586), which supports "sudden changes". **Tropical nights** (Tmin > 20 °C) were linked to MRI activity in
+  Castellón (OR 1.06 per night/month; Romero del Rincón, *MSARD* 2024; PDF in the repo root). That is real disease activity, so cite it for "heat
+  matters", not as pseudo-relapse evidence.
+- **Wearables predict fatigue:** Moebus et al., *iScience* 2024 (doi:10.1016/j.isci.2024.108965). Interpretable GAMs on arm-sensor activity, HR,
+  ANS signals and weather predicted momentary fatigue (51 MS + 23 controls, >3,700 ratings). It is likely the brief's "biomarker study".
+  **The brief mis-cites this DOI as a climate review**; the climate claim is Sisodiya et al., *Lancet Neurol* 2024.
 - **Humidity and pressure:** weak and conflicting evidence. Keep them as candidate features and let personal models decide. That is a pitch
   argument *for* personalisation.
 - **Fatigue dynamics:** it varies day to day, peaks in the late afternoon and is linked to exertion (EMA studies). Self-reported triggers: heat > stress > late bedtime.

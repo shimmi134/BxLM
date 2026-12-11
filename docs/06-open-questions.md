@@ -6,6 +6,9 @@ Tick these off and write the answers inline (with who answered and when).
 - [ ] **Synthetic dataset schema:** which columns? Daily or several times a day? How many patients and how many days?
 - [ ] **Target:** is there a ground-truth label (fatigue score, pseudo-relapse flag, "bad day")? How was it generated?
 - [ ] "**Calibrated with a biomarker study**": which study? Can we cite it in the pitch?
+  *Our guess (2026-12-11):* Moebus et al., iScience 2024 (doi:10.1016/j.isci.2024.108965, ETH Zurich wearable fatigue study). Its open
+  counterpart is Zenodo 10497826. Ask: is the synthetic set modelled on that cohort, and may we use the Zenodo data as a real-data check?
+- [ ] Slide 4, footnote ³ cites that same DOI for the climate review. Is the intended source Sisodiya et al., Lancet Neurol 2024? (Ask politely.)
 - [ ] **Location:** does each synthetic patient have a municipality, postcode or coordinates to join weather? Which dates?
 - [ ] **Historical weather file:** which source (Meteocat, AEMET, ERA5?), which stations, which variables, and does it include daylight hours?
 - [ ] **Floodlight Open copy:** which files and version? Is there any country or region field, or timestamps only? (Public GPS was excluded.)

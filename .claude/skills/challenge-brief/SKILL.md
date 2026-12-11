@@ -33,6 +33,8 @@ Start with **multiple sclerosis**; it must be **scalable to ALS**.
 
 ## Data given on day one
 Synthetic dataset (**main challenge**) · Floodlight Open, Roche (**extra challenge**) · historical weather (environment). See the `ms-datasets` skill.
+The "biomarker study" behind the synthetic set is probably Moebus et al., iScience 2024 (ETH Zurich wearable fatigue study, open data on Zenodo
+10497826). Note that the brief's slide 4 footnote ³ uses that DOI for a climate review, which is a mis-citation (see `docs/03-domain-background.md` §3).
 
 ## The organisers' example (not the required answer)
 `TOMORROW · High fatigue risk · Reasons: +8 °C rise, little sleep`. Alternatives they name: screenless voice or watch (ALS, low hand

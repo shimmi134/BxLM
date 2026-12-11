@@ -10,6 +10,12 @@ These are **options to discuss**, not decisions. The team decides; record decisi
 - **Features (all known the evening before):**
   - Environment for tomorrow: forecast Tmax/Tmin, apparent temperature, **Δ vs today**, Δ vs the 7-day mean, heatwave flag,
     first-cold flag, humidity, Δ pressure, daylight hours. ⚠️ In training use *observed* weather as a stand-in for the forecast, and say so.
+  - Evidence-backed extras: the **within-day SD of hourly temperature** (variability was the strongest correlate of MS visits; Chacko 2021),
+    **temperature × humidity** (heat-index proxy; Chacko 2021), a **tropical night** flag (Tmin > 20 °C, a standard AEMET/Meteocat indicator,
+    associated with MS activity on the Spanish Mediterranean coast; Romero del Rincón 2024). Chacko tested lags up to 30 days; we can
+    afford 1–3-day lags.
+  - Real-data precedent for the method: Moebus et al. 2024 normalised each participant's fatigue and signals, then used **interpretable GAMs**,
+    which fits our "no black boxes" rule. The open Zenodo dataset (`02-datasets.md` §1.3) lets us test it on real data.
   - Personal (today): sleep last night, activity/exertion, stress, today's fatigue (persistence), day of week.
   - Safety inputs (not features): fever or infection; symptoms that are new or last more than 24 h → **red flag, refer to the clinical team**.
 - **Personal pattern** ("learn each patient"):

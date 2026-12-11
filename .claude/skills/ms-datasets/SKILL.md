@@ -19,6 +19,17 @@ Full catalogue with links, statuses and sources: `docs/02-datasets.md`. Read it 
   - Its files and columns are **not yet documented**. Whoever opens it first writes the schema into `docs/02-datasets.md` §1.2. Don't guess column names.
 - **Historical weather:** the organisers' file. Format unknown.
 
+## Open datasets that match our variables (details in `docs/02-datasets.md` §1.3)
+No public dataset has everything (daily fatigue + sleep + stress + activity + local weather + costs). The closest:
+- ⭐ **ETH Zurich MS dataset, Zenodo 10497826** (open, CC BY 4.0, ~2.95 GB zip): 74 PwMS + 30 controls (97 folders). Per participant:
+  `fatigueVAS.csv` (fatigue 1–10 several times a day, **real unix timestamps**, e.g. May 2021), the Everion arm sensor at 1 Hz (`algo1` activity and
+  activity class, `algo2` energy, `rawBoard` with **skin temperature `objectTemp`, air pressure `mBar`**, `eda`), `hrv_segments`, `everion_walks`,
+  plus phone accelerometer, lock/unlock and tapping. `Patient_health_info.xlsx` has MS yes/no, EDSS and FSMC. **No location**, so join weather by date
+  assuming the Zurich area. Companion papers: Moebus 2024 iScience (likely the brief's "biomarker study") and Gashi 2024 npj Digit Med.
+- **BarKA-MS, Zenodo 17485784** (open, CC BY 4.0): minute-level Fitbit steps, HR and sleep stages, with FSMC fatigue only at weeks 0, 4 and 8.
+  **Dates are shifted**, so there's no weather join. Good for sleep and activity realism, not for daily prediction.
+- Right data but not public: Chacko 2021 (VA clinic visits + weather), Romero del Rincón 2024 (Castellón MRI + AEMET), MSLife, RADAR-CNS, FITriMS.
+
 ## Weather we can fetch ourselves
 - **Open-Meteo** (no key, CC BY 4.0, free tier non-commercial, 10k calls/day). History: `https://archive-api.open-meteo.com/v1/archive`.
   Forecast: `https://api.open-meteo.com/v1/forecast`. Daily names: `temperature_2m_max/min`, `apparent_temperature_max/min`,

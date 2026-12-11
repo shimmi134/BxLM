@@ -53,6 +53,8 @@ dependency benefits (*ajuts a la dependència*), they pay the disease's costs th
 Two caveats from the organisers that the model has to respect:
 - **Climate angle:** a recent review links global warming to worsening MS, stroke, epilepsy, Alzheimer's
   and Parkinson's (Moebus et al., *iScience* 27, 108965, 2024, doi:10.1016/j.isci.2024.108965).
+  ⚠️ *Our check:* that DOI is actually Moebus et al.'s **wearable fatigue-biomarker study** (ETH Zurich), not a climate review. The climate
+  claim matches Sisodiya et al., *Lancet Neurol* 2024. See `03-domain-background.md` §3.
 - **Limit:** ambient temperature is only a *proxy* for core body temperature. It is not yet known whether
   a change in skin temperature alone triggers the worsening. Do not over-claim causality.
 
@@ -103,7 +105,7 @@ to anticipate support needs. This matters especially in fast-progressing disease
 
 | Source | Contents | Use in the hackathon |
 |---|---|---|
-| **Synthetic dataset** | Calibrated with the literature (a biomarker study) and the real experience of one patient | **Main challenge** |
+| **Synthetic dataset** | Calibrated with the literature (a biomarker study, probably Moebus et al. 2024, whose open data is on Zenodo; see `02-datasets.md` §1.3) and the real experience of one patient | **Main challenge** |
 | **Floodlight Open (Roche)** | Real open data from people with MS | **Extra challenge** |
 | **Historical weather** | Real temperature, humidity, pressure and daylight hours | **Environmental context for the model** |
 
