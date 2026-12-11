@@ -1,0 +1,26 @@
+# Open questions: ask the mentors and organisers
+
+Tick these off and write the answers inline (with who answered and when).
+
+## Data
+- [ ] **Synthetic dataset schema:** which columns? Daily or several times a day? How many patients and how many days?
+- [ ] **Target:** is there a ground-truth label (fatigue score, pseudo-relapse flag, "bad day")? How was it generated?
+- [ ] "**Calibrated with a biomarker study**": which study? Can we cite it in the pitch?
+- [ ] **Location:** does each synthetic patient have a municipality, postcode or coordinates to join weather? Which dates?
+- [ ] **Historical weather file:** which source (Meteocat, AEMET, ERA5?), which stations, which variables, and does it include daylight hours?
+- [ ] **Floodlight Open copy:** which files and version? Is there any country or region field, or timestamps only? (Public GPS was excluded.)
+- [ ] Are there **expense / cost examples** for the hidden-cost part, or do we take values from the literature?
+- [ ] Any MS patient or nurse available for a 10-minute user-feedback chat?
+
+## Scope and judging
+- [ ] **Judging criteria** and weights (technical? impact? design? pitch?).
+- [ ] **Deliverable format:** live demo? slides? repo? Pitch length?
+- [ ] Do they expect all **three** parts (cross, learn, quantify) working, or is depth in one plus mock-ups for the others OK?
+- [ ] Must the **ALS extension** be in the demo, or is the narrative enough?
+- [ ] Any preferred format (app / watch / voice / chatbot / clinical dashboard)?
+- [ ] Rules on using external APIs (Open-Meteo, LLMs) and on open-sourcing the result.
+
+## Team decisions to record (in `docs/decisions.md`)
+- [ ] Chosen format(s) and the primary user (patient, clinician or family).
+- [ ] Target definition and model family.
+- [ ] Who owns what (Sami, Marc, Miquel, Guillem).
