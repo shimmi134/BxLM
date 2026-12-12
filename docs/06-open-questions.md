@@ -14,6 +14,7 @@ Tick these off and write the answers inline (with who answered and when).
 - [ ] **Floodlight Open copy:** which files and version? Is there any country or region field, or timestamps only? (Public GPS was excluded.)
 - [ ] Are there **expense / cost examples** for the hidden-cost part, or do we take values from the literature?
 - [ ] Any MS patient or nurse available for a 10-minute user-feedback chat?
+- [ ] **Voice:** which language do patients prefer (Catalan, Spanish, both)? Could anyone with mild dysarthria try the spoken check-in? (Owner: Sami)
 
 ## Scope and judging
 - [ ] **Judging criteria** and weights (technical? impact? design? pitch?).
@@ -26,4 +27,4 @@ Tick these off and write the answers inline (with who answered and when).
 ## Team decisions to record (in `docs/decisions.md`)
 - [ ] Chosen format(s) and the primary user (patient, clinician or family).
 - [ ] Target definition and model family.
-- [ ] Who owns what (Sami, Marc, Miquel, Guillem).
+- [ ] Who owns what (Sami, Marc, Miquel, Guillem). *Partly done 2026-12-12:* Sami owns voice; the watch part goes to a teammate (name TBD). The rest is open.

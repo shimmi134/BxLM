@@ -1,0 +1,206 @@
+/**
+ * Thin wrapper over `expo-speech` (text-to-speech) and `expo-speech-recognition` (speech-to-text) for the voice check-in.
+ *
+ * - The recognition module has native code that Expo Go does not include, and its import throws there, so it is loaded
+ *   lazily: where it is missing, `getVoiceSupport()` says so and the mic button stays hidden.
+ * - On the web it uses the browser's Web Speech API (Chrome, Edge, Safari; not Firefox).
+ * - Nothing is recorded to disk and no transcript is kept here (docs/08-voice-capture.md §6).
+ */
+import * as Speech from 'expo-speech';
+import type {
+  ExpoSpeechRecognitionErrorCode,
+  ExpoSpeechRecognitionModule as RecognitionModuleValue,
+} from 'expo-speech-recognition';
+import { Platform } from 'react-native';
+
+type RecognitionModule = typeof RecognitionModuleValue;
+
+export type ListenErrorCode = ExpoSpeechRecognitionErrorCode | 'unavailable';
+export type ListenResult = { ok: true; alternatives: string[] } | { ok: false; error: ListenErrorCode };
+
+export type VoiceSupport = {
+  /** Speech recognition works here (development build or a browser with the Web Speech API). */
+  recognition: boolean;
+  /** Recognition of this language runs on the device, so no audio leaves the phone. */
+  onDevice: boolean;
+  /** A text-to-speech voice for this language is installed. Without one, the questions are only shown on screen. */
+  tts: boolean;
+};
+
+let recognitionLoad: Promise<RecognitionModule | null> | null = null;
+
+function loadRecognition(): Promise<RecognitionModule | null> {
+  recognitionLoad ??= import('expo-speech-recognition')
+    .then((m) => m.ExpoSpeechRecognitionModule)
+    .catch(() => null); // Expo Go: native module not included
+  return recognitionLoad;
+}
+
+/** "ca-ES", "ca_ES", "ca" and "cat-ESP" all count as the same language as "ca-ES". */
+function sameLanguage(tag: string, lang: string): boolean {
+  const base = (t: string) => t.toLowerCase().split(/[-_]/)[0];
+  const a = base(tag);
+  const b = base(lang);
+  return a === b || (a.length === 3 && a.startsWith(b)) || (b.length === 3 && b.startsWith(a));
+}
+
+/** Languages whose recognition model is installed on the device (filled by `getVoiceSupport`). */
+const onDeviceLanguages = new Set<string>();
+
+export async function getVoiceSupport(lang: string): Promise<VoiceSupport> {
+  const support: VoiceSupport = { recognition: false, onDevice: false, tts: false };
+  const rec = await loadRecognition();
+  if (rec) {
+    try {
+      support.recognition = rec.isRecognitionAvailable();
+      if (support.recognition && Platform.OS !== 'web' && rec.supportsOnDeviceRecognition()) {
+        const { installedLocales } = await rec.getSupportedLocales({});
+        support.onDevice = installedLocales.some((l) => sameLanguage(l, lang));
+      }
+    } catch {
+      // Keep what we know; on-device stays false.
+    }
+  }
+  if (support.onDevice) onDeviceLanguages.add(lang);
+  else onDeviceLanguages.delete(lang);
+  support.tts = (await voiceFor(lang)) !== null;
+  return support;
+}
+
+export async function requestVoicePermission(): Promise<boolean> {
+  const rec = await loadRecognition();
+  if (!rec) return false;
+  try {
+    const result = await rec.requestPermissionsAsync();
+    return result.granted;
+  } catch {
+    return false;
+  }
+}
+
+/* ---------------------------- Text-to-speech ---------------------------- */
+
+const voices = new Map<string, Speech.Voice | null>();
+
+async function voiceFor(lang: string): Promise<Speech.Voice | null> {
+  if (voices.has(lang)) return voices.get(lang) ?? null;
+  let found: Speech.Voice | null = null;
+  try {
+    // Some browsers never announce their voices; don't wait forever.
+    const list = await Promise.race([
+      Speech.getAvailableVoicesAsync(),
+      new Promise<Speech.Voice[]>((resolve) => setTimeout(() => resolve([]), 2000)),
+    ]);
+    const matching = list.filter((v) => sameLanguage(v.language, lang));
+    found = matching.find((v) => v.quality === Speech.VoiceQuality.Enhanced) ?? matching[0] ?? null;
+  } catch {
+    found = null;
+  }
+  voices.set(lang, found);
+  return found;
+}
+
+/**
+ * Speaks `text` and resolves when it has finished. If there is no voice for the language, it resolves after a short pause
+ * (the text is on screen) rather than reading Catalan with a foreign voice.
+ */
+export async function say(text: string, lang: string): Promise<void> {
+  const voice = await voiceFor(lang);
+  if (!voice) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(fallback);
+      resolve();
+    };
+    // Safety net in case no callback arrives (seen on some browsers).
+    const fallback = setTimeout(done, 2000 + text.length * 120);
+    Speech.speak(text, { language: lang, voice: voice.identifier, rate: 0.95, onDone: done, onStopped: done, onError: done });
+  });
+}
+
+/* ---------------------------- Speech-to-text ---------------------------- */
+
+/**
+ * Listens for one answer. Resolves with up to 3 alternative transcripts (best first) or an error code.
+ * `onPartial` receives the live transcript while the person speaks.
+ */
+export async function listenOnce({
+  lang,
+  contextualStrings,
+  onPartial,
+  timeoutMs = 12_000,
+}: {
+  lang: string;
+  contextualStrings?: string[];
+  onPartial?: (text: string) => void;
+  timeoutMs?: number;
+}): Promise<ListenResult> {
+  const rec = await loadRecognition();
+  if (!rec) return { ok: false, error: 'unavailable' };
+
+  return new Promise<ListenResult>((resolve) => {
+    let finished = false;
+    let alternatives: string[] = [];
+    let error: ListenErrorCode | null = null;
+
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(stopTimer);
+      clearTimeout(hardTimer);
+      subscriptions.forEach((s) => s.remove());
+      resolve(alternatives.length > 0 ? { ok: true, alternatives } : { ok: false, error: error ?? 'no-speech' });
+    };
+
+    const subscriptions = [
+      rec.addListener('result', (event) => {
+        const texts = event.results.map((r) => r.transcript.trim()).filter(Boolean);
+        if (texts.length > 0) alternatives = texts;
+        if (!event.isFinal) onPartial?.(texts[0] ?? '');
+      }),
+      rec.addListener('error', (event) => {
+        error = event.error;
+      }),
+      // Resolve on "end" (not on the final result) so the recogniser is idle before the next question.
+      rec.addListener('end', finish),
+    ];
+
+    // If the person keeps talking or the recogniser hangs, ask it to stop (it then sends the final result and "end"),
+    // and give up a little later if even that does not arrive.
+    const stopTimer = setTimeout(() => rec.stop(), timeoutMs);
+    const hardTimer = setTimeout(() => {
+      rec.abort();
+      finish();
+    }, timeoutMs + 4_000);
+
+    try {
+      rec.start({
+        lang,
+        interimResults: true,
+        maxAlternatives: 3,
+        continuous: false,
+        contextualStrings,
+        requiresOnDeviceRecognition: onDeviceLanguages.has(lang),
+        addsPunctuation: false,
+        recordingOptions: { persist: false },
+      });
+    } catch {
+      error = 'unknown';
+      finish();
+    }
+  });
+}
+
+/** Stops any speech and any listening right away. */
+export function stopVoice(): void {
+  Speech.stop().catch(() => {});
+  loadRecognition()
+    .then((rec) => rec?.abort())
+    .catch(() => {});
+}

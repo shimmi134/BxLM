@@ -16,6 +16,8 @@ export type CheckIn = {
   stress: number;
   sleep: number;
   activity: number;
+  /** How the answers were given (optional, so older saved check-ins stay valid). */
+  source?: 'tap' | 'voice' | 'watch';
   /** ISO timestamp. */
   submittedAt: string;
 };

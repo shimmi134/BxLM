@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 
 import { ScaleQuestion } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
+import { VoiceCheckIn } from '@/components/voice-check-in';
 import { Bar, Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/mock';
@@ -64,6 +65,8 @@ const QUESTIONS: {
 export default function TodayScreen() {
   const { ready, today, todayCheckIn } = useAppData();
   const eyebrow = formatLongDate(new Date());
+  // The voice check-in opens the safety card when the person answers "sí" to the red-flag question.
+  const [safetyOpen, setSafetyOpen] = useState(false);
 
   if (!ready) {
     return (
@@ -75,13 +78,17 @@ export default function TodayScreen() {
 
   return (
     <Screen eyebrow={eyebrow} title="Avui">
-      {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
-      <SafetyCard />
+      {todayCheckIn ? (
+        <DoneView checkIn={todayCheckIn} />
+      ) : (
+        <CheckInForm key={today} onRedFlag={() => setSafetyOpen(true)} />
+      )}
+      <SafetyCard open={safetyOpen} onOpenChange={setSafetyOpen} />
     </Screen>
   );
 }
 
-function CheckInForm() {
+function CheckInForm({ onRedFlag }: { onRedFlag: () => void }) {
   const { submitCheckIn } = useAppData();
   const [values, setValues] = useState<Record<Field, number | null>>({
     fatigue: null,
@@ -92,23 +99,33 @@ function CheckInForm() {
   const [sending, setSending] = useState(false);
   const missing = Object.values(values).filter((v) => v === null).length;
 
-  const submit = async () => {
-    if (missing > 0 || sending) return;
+  const save = async (answers: Record<Field, number>, source: 'tap' | 'voice') => {
+    if (sending) return false;
     setSending(true);
-    const ok = await submitCheckIn({
-      fatigue: values.fatigue!,
-      stress: values.stress!,
-      sleep: values.sleep!,
-      activity: values.activity!,
-    });
+    const ok = await submitCheckIn({ ...answers, source });
     if (ok && Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     setSending(false);
+    return ok;
+  };
+
+  const submit = async () => {
+    if (missing > 0) return;
+    await save(
+      { fatigue: values.fatigue!, stress: values.stress!, sleep: values.sleep!, activity: values.activity! },
+      'tap',
+    );
   };
 
   return (
     <>
+      <VoiceCheckIn
+        onValue={(field, v) => setValues((prev) => ({ ...prev, [field]: v }))}
+        onSubmit={(answers) => save(answers, 'voice')}
+        onRedFlag={onRedFlag}
+      />
+
       <Section
         title="Com et trobes avui?"
         footer="Mou cada barra de 0 a 10. Només pots enviar un registre al dia.">

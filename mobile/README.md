@@ -25,6 +25,30 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 | **Desencadenants** | `src/app/desencadenants.tsx` | R3 | Effect of each of the six factors (points + uncertainty interval), how many high-fatigue days it was present on, and every high-fatigue day (≥ 7/10) with its conditions. **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`). |
 | **Cost** | `src/app/cost.tsx` | R4 | Hidden cost while waiting for dependency benefits: application/resolution dates, expenses (one-off, weekly, monthly), informal-care hours × editable €/h. Shows total, cost per day, days vs 180 (law) and 60 (Pla CURA). |
 
+## Voice check-in (Avui tab)
+
+"Respon amb la veu" asks the same four 0–10 questions out loud, then "Tens símptomes nous, febre o que duren més de 24 hores?"
+and finally reads back what it noted ("He apuntat: fatiga 7, estrès 5, son 3 i activitat 4. És correcte?"). The answers **fill the
+sliders**, and a spoken "sí" submits through the same `submitCheckIn()` (one per day; saved with `source: 'voice'`). A "sí" to the
+red-flag question opens the Seguretat card. After two failed tries a question falls back to its slider. Owner: Sami. Design and
+privacy notes: [`../docs/08-voice-capture.md`](../docs/08-voice-capture.md) §9.
+
+| File | What it does |
+|---|---|
+| `src/lib/voice/parse.ts` | Reads a 0–10 number or sí/no from what was said (Catalan, Spanish, English). Pure, tested by `npm run test:voice` |
+| `src/lib/voice/dialogue.ts` | What the app says (Catalan) |
+| `src/lib/voice/speech.ts` | Wraps `expo-speech` (text-to-speech) and `expo-speech-recognition` (speech-to-text) |
+| `src/lib/voice/use-voice-check-in.ts` | Runs the conversation |
+| `src/components/voice-check-in.tsx` | The card above the sliders |
+
+Where it works:
+- **Web:** Chrome, Edge and Safari via the browser's speech API. Chrome sends the audio to Google, as the card says. Not in Firefox.
+- **Phones:** needs a **development build** (`npx expo run:android` / `npx expo run:ios`, or an EAS development build), because
+  `expo-speech-recognition` has native code. **In Expo Go the card hides itself**, and the rest of the app works as before.
+- **On-device recognition** is used when the phone has the Catalan model installed. The questions are spoken only if a Catalan voice
+  is installed; otherwise they're shown on screen.
+- **Nothing is recorded or stored except the four numbers.**
+
 ## The six factors
 
 Only these are used anywhere in the app: **heat** (Tmax ≥ 28 °C), **sudden temperature change** (Tmax changes ≥ 5 °C vs the day

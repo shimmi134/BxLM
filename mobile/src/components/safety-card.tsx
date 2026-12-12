@@ -8,8 +8,15 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Card, Row, Section, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Tints, Type } from '@/constants/theme';
 
-export function SafetyCard() {
-  const [open, setOpen] = useState(false);
+/** Works on its own, or controlled with `open` / `onOpenChange` (the voice check-in opens it). */
+export function SafetyCard({ open: openProp, onOpenChange }: { open?: boolean; onOpenChange?: (open: boolean) => void }) {
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (update: (open: boolean) => boolean) => {
+    const next = update(open);
+    setOpenState(next);
+    onOpenChange?.(next);
+  };
   return (
     <Section title="Seguretat">
       <Card>
