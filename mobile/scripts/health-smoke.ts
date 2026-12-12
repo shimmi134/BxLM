@@ -5,7 +5,7 @@
  * 2. Hard exertion: heart-rate bands, resting heart rate, HRR zones (walking = 0), workouts fallback.
  * 3. The answers the watch suggests for the check-in.
  * 4. Sync window (deleted data, revoked permissions) and reminder times.
- * 5. The forecast: HRV for stress on a simulated patient, and the "(rellotge)" notes.
+ * 5. The forecast's "(rellotge)" notes, and no stress from the watch.
  */
 import { mergeHealthWindow, syncStartDay } from '@/lib/health/aggregate';
 import {
@@ -17,14 +17,12 @@ import {
   restingHeartRate,
   zoneMinutes,
 } from '@/lib/health/exertion';
-import { wearableSources } from '@/lib/health/model-inputs';
 import { sleepByWakeDay, sleepScore } from '@/lib/health/sleep-score';
 import type { HealthLog } from '@/lib/health/types';
 import { activityAnswer, GOOD_HARD_MIN, sleepAnswer, watchSuggestion } from '@/lib/health/watch-form';
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
-import { getForecast, getTriggersReport, personalModel } from '@/lib/forecast';
+import { getForecast } from '@/lib/forecast';
 import { reminderTimes } from '@/lib/reminder-times';
-import { weightTable } from '@/lib/risk-model';
 import type { CheckIn } from '@/lib/store';
 
 let failures = 0;
@@ -199,15 +197,11 @@ const prev = shift(D, -1);
 {
   const s = { hours: 7, spanHours: 8, efficiency: 0.9, wasoMin: 10, awakenings: 0, staged: true, sleepingHr: 55 };
   const prevLog: HealthLog = {
-    '2026-11-01': { sleep: s, heart: { bands: [], minutes: 10 }, hrvRmssd: 30 },
+    '2026-11-01': { sleep: s, heart: { bands: [], minutes: 10 } },
     '2026-12-05': { sleep: s },
   };
   const fresh: HealthLog = { '2026-12-04': { steps: 3000, asOf: '2026-12-04T10:00:00.000Z' } };
-  const merged = mergeHealthWindow(prevLog, fresh, '2026-12-03', '2026-12-06', [
-    'SleepSession',
-    'Steps',
-    'HeartRateVariabilityRmssd',
-  ]);
+  const merged = mergeHealthWindow(prevLog, fresh, '2026-12-03', '2026-12-06', ['SleepSession', 'Steps']);
   check(
     'merge: old day kept, revoked heart rate removed (also while asleep)',
     !!merged['2026-11-01']?.sleep &&
@@ -237,8 +231,8 @@ const prev = shift(D, -1);
   check('reminder: none today after the time', dayKey(late[0]) === '2026-12-13');
 }
 
-/* 5. Forecast: HRV for stress, watch notes ---------------------------- */
-// Simulated patient: tomorrow's fatigue = 4 + 1.2 × (ln 35 − ln HRV today) + noise. Stress answers are random.
+/* 5. Forecast: watch notes ------------------------------------------- */
+// Simulated patient with random answers; the watch suggested today's sleep and activity and the person kept them.
 let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
@@ -247,25 +241,18 @@ const clamp = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
 const todayKey = '2026-12-12';
 const N = 90;
 const checkIns: Record<string, CheckIn> = {};
-const healthLog: HealthLog = {};
 const weatherLog: Record<string, { tMax: number; tMin: number }> = {};
-let hrvBefore = 35;
-for (let i = N + 20; i >= 0; i--) {
+for (let i = N; i >= 0; i--) {
   const key = shift(todayKey, -i);
-  const hrv = 35 * Math.exp(0.3 * normal());
-  healthLog[key] = { hrvRmssd: Math.round(hrv * 100) / 100, hrvReadings: 1 };
   weatherLog[key] = { tMax: 15, tMin: 8 };
-  if (i <= N) {
-    checkIns[key] = {
-      date: key,
-      fatigue: clamp(4 + 1.2 * (Math.log(35) - Math.log(hrvBefore)) * 4 + 0.8 * normal()),
-      sleep: clamp(5 + 2 * normal()),
-      stress: clamp(5 + 2 * normal()),
-      activity: clamp(5 + 2 * normal()),
-      submittedAt: at(key, 21),
-    };
-  }
-  hrvBefore = hrv;
+  checkIns[key] = {
+    date: key,
+    fatigue: clamp(4 + 0.8 * normal()),
+    sleep: clamp(5 + 2 * normal()),
+    stress: clamp(5 + 2 * normal()),
+    activity: clamp(5 + 2 * normal()),
+    submittedAt: at(key, 21),
+  };
 }
 weatherLog[shift(todayKey, 1)] = { tMax: 15, tMin: 8 };
 const weather = {
@@ -278,16 +265,6 @@ const weather = {
   days: {},
 };
 {
-  check('sources: stress from HRV', wearableSources(healthLog, todayKey).stress);
-  const withHrv = weightTable(personalModel(checkIns, weatherLog, healthLog, todayKey)).stress;
-  const sliders = weightTable(personalModel(checkIns, weatherLog, undefined, todayKey)).stress;
-  check(
-    'learning: stress effect found with HRV, not with random answers',
-    withHrv.low90 > 0 && sliders.low90 < 0,
-    `HRV ${withHrv.weight.toFixed(2)} [${withHrv.low90.toFixed(2)}, ${withHrv.high90.toFixed(2)}], answers ${sliders.weight.toFixed(2)}`,
-  );
-
-  const lowHrv: HealthLog = { ...healthLog, [todayKey]: { hrvRmssd: 18, hrvReadings: 1 } };
   const ci = checkIns[todayKey];
   checkIns[todayKey] = {
     ...ci,
@@ -304,37 +281,18 @@ const weather = {
       accepted: ['sleep', 'activity'],
     },
   };
-  const f = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: lowHrv })!;
-  const stress = f.reasons.find((r) => r.id === 'stress')!;
-  check(
-    'forecast: low HRV pushes fatigue up',
-    stress.contribution > 0.5 && stress.detail.includes('18 ms'),
-    `${stress.contribution} — ${stress.detail}`,
-  );
+  const f = getForecast({ weather, todayKey, checkIns, weatherLog })!;
   const sleep = f.reasons.find((r) => r.id === 'sleep')!;
   const activity = f.reasons.find((r) => r.id === 'activity')!;
+  const stress = f.reasons.find((r) => r.id === 'stress')!;
   check(
     'forecast: notes where the answers came from',
     sleep.detail.includes('son 81/100 (rellotge)') && activity.detail.includes('40 min d’esforç dur (rellotge)'),
     `${sleep.detail} | ${activity.detail}`,
   );
+  check('forecast: stress is the answer, never from the watch', !stress.detail.includes('rellotge'), stress.detail);
   const sum = Math.round((f.baseline + f.reasons.reduce((s, r) => s + r.contribution, 0)) * 10) / 10;
   check('forecast: explanation adds up', near(sum, f.expected), `${f.baseline} + reasons = ${sum} vs ${f.expected}`);
-
-  const noHrvToday: HealthLog = { ...healthLog, [todayKey]: {} };
-  const g = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: noHrvToday })!;
-  check(
-    'fallback: stress answer when there is no HRV today',
-    !g.reasons.find((r) => r.id === 'stress')!.detail.includes('VFC'),
-  );
-
-  const report = getTriggersReport(checkIns, weatherLog, parseDayKey(todayKey), 'Test', false, 'max', healthLog);
-  const ep = report.episodes[0];
-  check(
-    'report: HRV of the day before instead of x/10',
-    !!ep && /VFC \d+ ms/.test(ep.stressPrevText ?? ''),
-    ep ? `${ep.stressPrevText}` : 'no episode',
-  );
 }
 
 if (failures) {

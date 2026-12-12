@@ -117,7 +117,7 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
     ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
     ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
     ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
-    ${cell(e.stressPrevText !== undefined ? esc(e.stressPrevText) : e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
+    ${cell(e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
     ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;

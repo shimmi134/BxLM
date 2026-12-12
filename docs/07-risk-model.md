@@ -125,9 +125,9 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
 - **Inputs from the watch (Android, Health Connect, 2026-12-12):** the watch **suggests the sleep and activity answers** of the check-in
   (our sleep score ÷ 10; exertion in moderate-equivalent minutes on a log scale), and the model learns from the saved 0–10 answers, so it
-  still sees one scale. Only **stress** is read directly: −ln(HRV RMSSD) replaces the stress slider once Health Connect has HRV on ≥ 5 of
-  the last 28 days. `risk-model.ts` is unchanged; the source choice is in `forecast.ts` (`toHistory`, `todayStress`) and
-  `src/lib/health/`. ⚠️ The ETH stress weight came from *daytime* HRV; many watches write only night-time HRV. ⚠️ Activity was "steps" in
+  still sees one scale. **Stress is always the check-in answer**: the app stopped reading HRV from Health Connect on 2026-12-12
+  (`docs/decisions.md`), so no watch value reaches the model directly. `risk-model.ts` is unchanged; the watch code is in
+  `src/lib/health/`. ⚠️ Activity was "steps" in
   the ETH training data; the app's activity answer is now hard exertion only (vigorous + 3 × very hard minutes; walking counts 0),
   which assumes the same "one personal SD" effect. The population activity weight starts at 0 anyway. Check: `mobile/scripts/health-smoke.ts`.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.

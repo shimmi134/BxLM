@@ -3,7 +3,7 @@
  * Android): nothing is available, and the app keeps using the check-in sliders. Apple Health (HealthKit) would need its
  * own `health-connect.ios.ts` with the same functions.
  */
-import type { HealthAvailability, HealthDiagnostics, HealthLog, HealthRecord } from './types';
+import type { HealthAvailability, HealthLog, HealthRecord } from './types';
 
 export const HEALTH_SUPPORTED: boolean = false;
 
@@ -32,10 +32,3 @@ export function openHealthSettings(): void {}
 /** Opens the Play Store page to install or update Health Connect (Android 13 and older). */
 export function openHealthConnectInStore(): void {}
 
-/**
- * Test builds: asks for the read permissions and reports what Health Connect holds for the last `days` days, which app
- * wrote it, our sleep score per night and the minutes of heart rate and workouts per day. Nothing is stored.
- */
-export async function runHealthDiagnostics(_days: number, _age: number | null): Promise<HealthDiagnostics> {
-  throw new Error('Health Connect només existeix a Android.');
-}

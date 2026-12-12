@@ -10,7 +10,6 @@ import { AppState } from 'react-native';
 import { buildDemoPatient } from '@/data/demo-patient';
 import { EMPTY_COST_DATA, type CostData } from '@/lib/cost';
 import { dayKey } from '@/lib/dates';
-import type { HealthLog } from '@/lib/health/types';
 import { useHealthConnect, type HealthState } from '@/lib/health/use-health';
 import type { WatchSuggestion } from '@/lib/health/watch-form';
 import { useReminder, type ReminderState } from '@/lib/reminders';
@@ -52,11 +51,6 @@ type AppData = {
   recordWeather: (days: Record<string, DayWeather>) => void;
   /** Health Connect (Android): connection state, permissions and the daily summaries read from it. */
   health: HealthState;
-  /**
-   * The watch data the model uses: Health Connect's daily summaries, or nothing in demo mode (the simulated patient has
-   * no watch, and real watch data would hide its pattern).
-   */
-  healthLog: HealthLog;
   /** Daily reminder to do the check-in (iOS/Android; 20:00 by default). */
   reminder: ReminderState;
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
@@ -71,7 +65,6 @@ type AppData = {
 
 const AppDataContext = createContext<AppData | null>(null);
 
-const NO_HEALTH_DATA: HealthLog = {};
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -182,7 +175,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   // Read from Health Connect when the app opens and every new day (only if the person turned it on).
   const health = useHealthConnect(today);
-  const healthLog = demo ? NO_HEALTH_DATA : health.log;
 
   // Reminders skip a day once its check-in is sent.
   const reminder = useReminder(ready, today, !!checkIns[today]);
@@ -199,14 +191,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       weather,
       recordWeather,
       health,
-      healthLog,
       reminder,
       demo,
       setDemo,
       cost,
       updateCost,
     }),
-    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, health, healthLog, reminder, demo, setDemo, cost, updateCost],
+    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, health, reminder, demo, setDemo, cost, updateCost],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;

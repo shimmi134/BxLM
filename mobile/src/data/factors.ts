@@ -177,8 +177,6 @@ export type HighFatigueEpisode = {
   sleepPrevZ: number | null;
   stressPrevZ: number | null;
   activityPrevZ: number | null;
-  /** Set when stress comes from the watch's HRV instead of the slider: the HRV of the day before ("VFC 32 ms", or "—"). */
-  stressPrevText?: string;
 };
 
 export type TriggerFactor = {

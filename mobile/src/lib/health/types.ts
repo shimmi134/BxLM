@@ -9,7 +9,6 @@ export const HEALTH_RECORDS = [
   'HeartRate',
   'ExerciseSession',
   'Steps',
-  'HeartRateVariabilityRmssd',
 ] as const;
 export type HealthRecord = (typeof HEALTH_RECORDS)[number];
 
@@ -46,9 +45,6 @@ export type HealthDay = {
   exercise?: ExerciseDay;
   /** Steps of the day (shown only; not a model input). */
   steps?: number;
-  /** Heart rate variability (RMSSD, ms): geometric mean of the day's readings. Lower = more physiological stress. */
-  hrvRmssd?: number;
-  hrvReadings?: number;
   /** ISO time the day was read; while the day is in progress, its data only covers up to here. */
   asOf?: string;
 };
@@ -66,27 +62,3 @@ export type HealthLog = Record<string, HealthDay>;
  */
 export type HealthAvailability = 'unsupported' | 'not-linked' | 'not-installed' | 'update-required' | 'available';
 
-/** What one Health Connect data type holds on this phone (diagnostic, test builds only). */
-export type HealthTypeCheck = {
-  type: HealthRecord;
-  granted: boolean;
-  records: number;
-  /** Local days with at least one record. */
-  days: number;
-  /** ISO time of the most recent record. */
-  latest: string | null;
-  /** Package names of the apps that wrote them (e.g. com.sec.android.app.shealth). */
-  origins: string[];
-  error: string | null;
-};
-
-/** Result of the "what reaches Health Connect" check. */
-export type HealthDiagnostics = {
-  from: string;
-  to: string;
-  types: HealthTypeCheck[];
-  /** Per night (wake-up day): our sleep score, hours asleep and mean heart rate while asleep. */
-  nights: { day: string; score: number; hours: number; staged: boolean; bpm: number | null }[];
-  /** Per day: minutes with heart rate recorded and workout minutes. */
-  days: { day: string; hrMinutes: number; exerciseMinutes: number }[];
-};

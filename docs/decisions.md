@@ -10,6 +10,14 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: No HRV from the watch; no Health Connect diagnostic
+- **Decision:** the app no longer reads heart rate variability (HRV, "VFC") from Health Connect: the permission, the "Variabilitat
+  cardíaca" row and every "VFC … ms" text are gone, and stress is always the check-in answer. The "Diagnòstic de Health Connect" test
+  screen (and its `EXPO_PUBLIC_HEALTH_DIAGNOSTICS` build flag) is removed. Replaces the HRV part of the entries below.
+- **Why:** Guillem asked for it. Fewer health permissions to ask for (data minimisation), and the main watches (Garmin, Samsung) don't
+  share HRV with Health Connect anyway (`mobile/README.md`, git history).
+- **Agreed by:** Guillem. Rest of the team: pending.
+
 ## 2026-12-12: Sleep duration = 70 % of the sleep score; activity answer centred on the good amount
 - **Decision:** (1) Sleep score: duration 70 points, time awake after falling asleep 14, awakenings 9, efficiency 7 (still strict:
   full from 90 %, none at ≤ 80 %). (2) Activity answer: 5 = 30 min of hard exertion ("just right": one 30-minute session as in the MS

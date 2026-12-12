@@ -1,21 +1,18 @@
 /**
  * "Dades del rellotge" on the Avui tab (Android only): connect Health Connect and see what the watch measured today: our
- * sleep score and the day's hard exertion (which fill in the check-in) and HRV (which replaces the stress slider in the
- * forecast once there are enough days). The person's age, needed for heart-rate zones, is entered here. Hidden on iOS and
- * web (no Health Connect there).
+ * sleep score and the day's hard exertion, which fill in the check-in. The person's age, needed for heart-rate zones, is
+ * entered here. Hidden on iOS and web (no Health Connect there).
  */
 import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { HEALTH_DIAGNOSTICS_ENABLED, HealthDiagnosticsSection } from '@/components/health-diagnostics';
 import { Button, Card, IconTile, Label, Row, Section, Separator } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatTime } from '@/lib/dates';
 import { dailyExertion, heartRateBlocker } from '@/lib/health/exertion';
-import { formatSleepHours, formatSteps, hrvDayCount } from '@/lib/health/model-inputs';
+import { formatSleepHours, formatSteps } from '@/lib/health/model-inputs';
 import { sleepScore } from '@/lib/health/sleep-score';
 import type { HealthState } from '@/lib/health/use-health';
-import { MIN_DAYS_FOR_BASELINE } from '@/lib/risk-model';
 import { useAppData } from '@/lib/store';
 
 const WATCH_ICON: Icon = { ios: 'applewatch', android: 'watch', web: 'watch' };
@@ -28,15 +25,10 @@ const LOOK = {
     icon: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
     color: Colors.green,
   },
-  hrv: {
-    title: 'Variabilitat cardíaca (VFC)',
-    icon: { ios: 'waveform.path.ecg', android: 'monitor_heart', web: 'monitor_heart' },
-    color: Colors.purple,
-  },
 } satisfies Record<string, { title: string; icon: Icon; color: string }>;
 
 export function HealthCard() {
-  const { health, today, demo } = useAppData();
+  const { health, today } = useAppData();
   if (health.availability === 'unsupported') return null;
 
   const footer = health.enabled
@@ -44,14 +36,9 @@ export function HealthCard() {
     : 'Les dades es llegeixen de Health Connect i es queden al mòbil. Ho pots desconnectar quan vulguis.';
 
   return (
-    <>
-      <Section title="Dades del rellotge" footer={footer}>
-        <Card>
-          {health.enabled ? <Connected health={health} today={today} demo={demo} /> : <NotConnected health={health} />}
-        </Card>
-      </Section>
-      {HEALTH_DIAGNOSTICS_ENABLED && health.availability === 'available' ? <HealthDiagnosticsSection /> : null}
-    </>
+    <Section title="Dades del rellotge" footer={footer}>
+      <Card>{health.enabled ? <Connected health={health} today={today} /> : <NotConnected health={health} />}</Card>
+    </Section>
   );
 }
 
@@ -96,8 +83,8 @@ function NotConnected({ health }: { health: HealthState }) {
             <Text style={[Type.headline, { flex: 1 }]}>Connecta el rellotge</Text>
           </View>
           <Text style={[Type.subheadline, { color: Colors.secondaryLabel }]}>
-            Llegirem de Health Connect el son, el pols, els entrenaments i la variabilitat cardíaca (VFC): el rellotge
-            t’omplirà les preguntes de son i activitat del registre.
+            Llegirem de Health Connect el son, el pols, els entrenaments i els passos: el rellotge t’omplirà les
+            preguntes de son i activitat del registre.
           </Text>
           {health.error ? <Text style={styles.error}>{health.error}</Text> : null}
           <Button title="Connecta amb Health Connect" onPress={health.connect} />
@@ -106,7 +93,7 @@ function NotConnected({ health }: { health: HealthState }) {
   }
 }
 
-function Connected({ health, today, demo }: { health: HealthState; today: string; demo: boolean }) {
+function Connected({ health, today }: { health: HealthState; today: string }) {
   const day = health.log[today];
   const can = (record: (typeof health.granted)[number]) => health.granted.includes(record);
 
@@ -133,15 +120,6 @@ function Connected({ health, today, demo }: { health: HealthState; today: string
         ? `Cal el pols de 3 nits per saber el teu pols en repòs${steps}`
         : `Encara no hi ha prou pols ni entrenaments d’avui${steps}`;
 
-  // HRV: replaces the stress slider in the forecast with enough days.
-  const hrvAllowed = can('HeartRateVariabilityRmssd');
-  const hrvDays = hrvDayCount(health.log, today);
-  const hrvStatus = demo
-    ? 'En mode d’exemple la previsió no la fa servir'
-    : hrvDays >= MIN_DAYS_FOR_BASELINE
-      ? 'Mitjana d’avui · la previsió ja la fa servir per a l’estrès'
-      : `${hrvDays} de ${MIN_DAYS_FOR_BASELINE} dies per fer-la servir per a l’estrès (si el rellotge la comparteix)`;
-
   const rows = [
     { key: 'sleep', look: LOOK.sleep, allowed: sleepAllowed, value: sleepValue, status: sleepStatus },
     {
@@ -150,13 +128,6 @@ function Connected({ health, today, demo }: { health: HealthState; today: string
       allowed: exertionAllowed,
       value: exertion ? `${exertion.load} min` : undefined,
       status: exertionStatus,
-    },
-    {
-      key: 'hrv',
-      look: LOOK.hrv,
-      allowed: hrvAllowed,
-      value: day?.hrvRmssd ? `${Math.round(day.hrvRmssd)} ms` : undefined,
-      status: hrvStatus,
     },
   ];
 

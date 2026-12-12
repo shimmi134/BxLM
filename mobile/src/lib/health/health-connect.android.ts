@@ -1,7 +1,6 @@
 /**
- * Health Connect reader (Android). Read-only: sleep sessions, heart rate, workouts, steps and heart rate variability
- * (RMSSD). Records are summarised per day on the phone (`aggregate.ts`, `sleep-score.ts`, `exertion.ts`); nothing is sent
- * anywhere.
+ * Health Connect reader (Android). Read-only: sleep sessions, heart rate, workouts and steps. Records are summarised per
+ * day on the phone (`aggregate.ts`, `sleep-score.ts`, `exertion.ts`); nothing is sent anywhere.
  *
  * Library: react-native-health-connect (its Expo config plugin is in app.json). It needs a development or EAS build: in
  * Expo Go the native module is missing, so every function here reports "not-linked" instead of crashing.
@@ -11,18 +10,11 @@ import type { RecordResult } from 'react-native-health-connect';
 
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
 
-import { asLog, combineLogs, hrvByDay, sliceLog } from './aggregate';
+import { asLog, combineLogs, sliceLog } from './aggregate';
 import { exerciseByDay, heartRateByDay } from './exertion';
 import type * as Stub from './health-connect';
-import { sleepByWakeDay, sleepScore } from './sleep-score';
-import {
-  HEALTH_RECORDS,
-  type HealthAvailability,
-  type HealthDiagnostics,
-  type HealthLog,
-  type HealthRecord,
-  type HealthTypeCheck,
-} from './types';
+import { sleepByWakeDay } from './sleep-score';
+import { HEALTH_RECORDS, type HealthAvailability, type HealthLog, type HealthRecord } from './types';
 
 type HealthConnectLib = typeof import('react-native-health-connect');
 
@@ -141,10 +133,6 @@ export async function readHealthLog(from: Date, to: Date, records: readonly Heal
   if (has('ExerciseSession'))
     parts.push(asLog('exercise', exerciseByDay(await readAll(hc, 'ExerciseSession', start, to))));
   if (has('Steps')) parts.push(asLog('steps', await dailySteps(hc, start, to)));
-  if (has('HeartRateVariabilityRmssd')) {
-    const readings = await readAll(hc, 'HeartRateVariabilityRmssd', start, to);
-    parts.push(hrvByDay(readings.map((r) => ({ time: r.time, rmssdMs: r.heartRateVariabilityMillis }))));
-  }
   // The day being read is still going on: mark how far it goes.
   parts.push({ [dayKey(to)]: { asOf: to.toISOString() } });
   return sliceLog(combineLogs(...parts), dayKey(start), dayKey(to));
@@ -158,96 +146,6 @@ export function openHealthConnectInStore(): void {
   Linking.openURL(PLAY_STORE_URL).catch(() => Linking.openURL(PLAY_STORE_WEB_URL).catch(() => {}));
 }
 
-/* ------------------------------------------------------------------ */
-/* Diagnostic (test builds)                                            */
-/* ------------------------------------------------------------------ */
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
-
-/** Reads one record type for the diagnostic: how many records, on how many days, how recent, and from which apps. */
-async function inspect<T extends HealthRecord>(
-  hc: HealthConnectLib,
-  type: T,
-  allowed: boolean,
-  from: Date,
-  to: Date,
-  timeOf: (record: RecordResult<T>) => string,
-): Promise<{ check: HealthTypeCheck; records: RecordResult<T>[] }> {
-  const check: HealthTypeCheck = {
-    type,
-    granted: allowed,
-    records: 0,
-    days: 0,
-    latest: null,
-    origins: [],
-    error: null,
-  };
-  if (!allowed) return { check, records: [] };
-  try {
-    const records = await readAll(hc, type, from, to);
-    const times = records.map(timeOf);
-    check.records = records.length;
-    check.days = new Set(times.map((t) => dayKey(new Date(t)))).size;
-    check.latest = times.reduce<string | null>((a, b) => (a === null || Date.parse(b) > Date.parse(a) ? b : a), null);
-    check.origins = [...new Set(records.map((r) => r.metadata?.dataOrigin).filter((o): o is string => !!o))];
-    return { check, records };
-  } catch (e) {
-    return { check: { ...check, error: errorText(e) }, records: [] };
-  }
-}
-
-export async function runHealthDiagnostics(days: number, age: number | null): Promise<HealthDiagnostics> {
-  const hc = await client();
-  const granted = recordsFrom(
-    await hc.requestPermission(HEALTH_RECORDS.map((recordType) => ({ accessType: 'read' as const, recordType }))),
-  );
-  const allowed = (type: HealthRecord) => granted.includes(type);
-  const to = new Date();
-  const from = addDays(parseDayKey(dayKey(to)), -(days - 1));
-  const nightFrom = addDays(from, -1);
-
-  const sleep = await inspect(hc, 'SleepSession', allowed('SleepSession'), nightFrom, to, (r) => r.endTime);
-  const heart = await inspect(hc, 'HeartRate', allowed('HeartRate'), nightFrom, to, (r) => r.startTime);
-  const exercise = await inspect(hc, 'ExerciseSession', allowed('ExerciseSession'), from, to, (r) => r.startTime);
-  const steps = await inspect(hc, 'Steps', allowed('Steps'), from, to, (r) => r.startTime);
-  const hrv = await inspect(
-    hc,
-    'HeartRateVariabilityRmssd',
-    allowed('HeartRateVariabilityRmssd'),
-    from,
-    to,
-    (r) => r.time,
-  );
-
-  const fromKey = dayKey(from);
-  const samples = heartSamples(heart.records);
-  const nights = Object.entries(sleepByWakeDay(sleep.records, samples))
-    .filter(([day]) => day >= fromKey)
-    .sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([day, s]) => ({
-      day,
-      score: sleepScore(s, age),
-      hours: s.hours,
-      staged: s.staged,
-      bpm: s.sleepingHr ?? null,
-    }));
-  const heartDays = heartRateByDay(samples);
-  const workouts = exerciseByDay(exercise.records);
-  const dayList = Array.from({ length: days }, (_, i) => dayKey(addDays(from, days - 1 - i))).map((day) => ({
-    day,
-    hrMinutes: heartDays[day]?.minutes ?? 0,
-    exerciseMinutes: workouts[day]?.minutes ?? 0,
-  }));
-
-  return {
-    from: from.toISOString(),
-    to: to.toISOString(),
-    types: [sleep.check, heart.check, exercise.check, steps.check, hrv.check],
-    nights,
-    days: dayList,
-  };
-}
-
 // Same functions and types as the iOS/web file, checked by TypeScript.
 ({
   HEALTH_SUPPORTED,
@@ -257,5 +155,4 @@ export async function runHealthDiagnostics(days: number, age: number | null): Pr
   readHealthLog,
   openHealthSettings,
   openHealthConnectInStore,
-  runHealthDiagnostics,
 }) satisfies typeof Stub;

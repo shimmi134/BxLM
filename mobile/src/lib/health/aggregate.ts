@@ -4,30 +4,10 @@
  * workouts: `exertion.ts`.
  *
  * - Steps: Health Connect's daily totals (it removes duplicates between phone and watch). Shown only.
- * - HRV: geometric mean of the day's RMSSD readings (RMSSD is skewed, so it is averaged on the log scale).
  */
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
 
 import type { HealthDay, HealthLog, HealthRecord } from './types';
-
-export type HrvReadingInput = { time: string; rmssdMs: number };
-
-const round2 = (v: number) => Math.round(v * 100) / 100;
-
-/** Daily HRV (RMSSD, ms) as the geometric mean of the day's readings. */
-export function hrvByDay(readings: HrvReadingInput[]): HealthLog {
-  const byDay = new Map<string, number[]>();
-  for (const r of readings) {
-    if (!(r.rmssdMs > 0)) continue;
-    const day = dayKey(new Date(r.time));
-    byDay.set(day, [...(byDay.get(day) ?? []), Math.log(r.rmssdMs)]);
-  }
-  const out: HealthLog = {};
-  for (const [day, logs] of byDay) {
-    out[day] = { hrvRmssd: round2(Math.exp(logs.reduce((s, v) => s + v, 0) / logs.length)), hrvReadings: logs.length };
-  }
-  return out;
-}
 
 /** Puts one value per day into the log shape: `{ day: { [field]: value } }`. */
 export function asLog<K extends keyof HealthDay>(field: K, byDay: Record<string, HealthDay[K]>): HealthLog {
@@ -40,7 +20,6 @@ export const RECORD_FIELDS: Record<HealthRecord, (keyof HealthDay)[]> = {
   HeartRate: ['heart'],
   ExerciseSession: ['exercise'],
   Steps: ['steps'],
-  HeartRateVariabilityRmssd: ['hrvRmssd', 'hrvReadings'],
 };
 
 /** Combines per-type logs into one log. */

@@ -32,8 +32,8 @@ Tomorrow's fatigue = usual fatigue + Σ weight × input (Bayesian linear regress
 
 - **Inputs:** today's fatigue (it persists), sleep, stress and activity, each compared with the person's own last 28 days (usual fatigue: last 90 days without the weather's known effect),
   plus **sudden temperature change** (|ΔTmax| vs today), **heat** (°C of Tmax above 25 °C) and **cold** (°C of Tmin below 5 °C).
-  Humidity and pressure are not used. Sleep, stress and activity come from the check-in sliders, or from the watch through
-  Health Connect when it has enough days (next section).
+  Humidity and pressure are not used. Sleep, stress and activity are always the check-in answers; on Android the watch
+  suggests the sleep and activity answers (next section).
 - **Starting weights:** `src/data/weights-population.json`, learnt from the ETH Zurich MS dataset (58 people with MS) by
   `../model/train_population.py`. Don't edit it by hand; retrain instead.
 - **Learning:** `learnFromHistory()` rebuilds the person's weights from the stored check-ins + daily temperatures (every pair of
@@ -60,7 +60,8 @@ says so. The town name comes from reverse geocoding on iOS/Android; on web it sh
 
 `src/lib/health/` reads, read-only, from [Health Connect](https://developer.android.com/health-and-fitness/guides/health-connect)
 with the [`react-native-health-connect`](https://github.com/matinzd/react-native-health-connect) library (v5, with its own Expo
-config plugin): `SleepSession`, `HeartRate`, `ExerciseSession`, `Steps` and `HeartRateVariabilityRmssd`.
+config plugin): `SleepSession`, `HeartRate`, `ExerciseSession` and `Steps`. It no longer reads heart rate variability (HRV): stress
+always comes from the check-in answer.
 
 **1. The watch fills in sleep and activity** (`watch-form.ts`). Those two check-in questions come pre-filled with the watch's suggestion
 and a line saying where it comes from ("Del rellotge: 7 h 30 min, son 81/100. Ho pots canviar."). The person can move the slider;
@@ -108,16 +109,12 @@ looks at effort at and beyond the top of that range:
   judged by the model against the person's own usual. ⚠️ The question used to be "any physical activity": earlier answers meant
   something broader.
 
-**4. HRV for stress** (unchanged). Stress has no suggestion on the form; HRV replaces the stress slider in the model when Health Connect
-has it on ≥ 5 of the last 28 days (−ln RMSSD as a z-score; today's answer if there is no HRV today). Desencadenants and the PDF show
-"VFC 32 ms" for the day before.
-
 - **Sync.** Reads the last 30 days when connecting (Health Connect's limit before the first permission), then from 3 days before the last
   read, when the app opens, when the day changes and when it comes back to the foreground (at most every 10 min). Inside the window read,
   data deleted in Health Connect is deleted here too; a revoked permission removes that data from every stored day. "Desconnecta" deletes
   the stored summaries (Health Connect itself is not touched).
 - **Only daily summaries are stored** (AsyncStorage `bxlm.health.v2`: the night's sleep parts, minutes per heart-rate band, workout
-  minutes, steps, HRV); raw records stay in Health Connect. Nothing is sent anywhere. Demo mode ignores watch data in the model.
+  minutes, steps); raw records stay in Health Connect. Nothing is sent anywhere. The model only sees the check-in answers.
 - **iOS / web:** `health-connect.ts` (no-op): the card is hidden and every question is answered by hand.
 
 ## Daily reminder
@@ -140,45 +137,28 @@ npx expo run:android          # development build on a phone or emulator (or: np
 ```
 
 `app.json` adds the plugin (permission rationale intent filter and the Android 14 `ViewPermissionUsageActivity` alias), the
-`android.permission.health.READ_*` permissions (sleep, heart rate, exercise, steps, HRV), `expo-notifications` and `minSdkVersion` 26
+`android.permission.health.READ_*` permissions (sleep, heart rate, exercise, steps), `expo-notifications` and `minSdkVersion` 26
 (via `expo-build-properties`). On Android 13 or older the phone also
 needs the Health Connect app (the card links to the Play Store). The phone needs a screen lock. To publish on Google Play, health
 permissions must be declared in the Play Console (not needed for development builds).
 
-**Check a real watch (development builds and the `preview` APK).** Under "Dades del rellotge", Avui shows **"Diagnòstic de Health Connect"**
-(`src/components/health-diagnostics.tsx`): it asks for the read permissions, reads the last 7 days and shows, per data type, how many
-records arrive, on how many days, from which app (package name) and how recent, plus our sleep score and heart rate while asleep per
-night. Its ✓/✗ lines answer: does sleep arrive with stages, is there enough heart rate during the day for exertion, is there heart rate
-while asleep (the resting heart rate), and does HRV arrive. Nothing is stored; "Comparteix el resultat" shares the full JSON as text (it is also printed to the Metro console). Before trying it, turn on writing to Health
-Connect in the watch's own app (Samsung Health: Settings → Health Connect; Garmin Connect: needs Android 14+).
-
-**Test build without a cable (EAS, in the cloud).** `eas.json` has a `preview` profile that builds an installable APK with the
-diagnostic switched on (`EXPO_PUBLIC_HEALTH_DIAGNOSTICS=1`). Needs a free Expo account; no Android Studio, no USB:
+**Test build without a cable (EAS, in the cloud).** `eas.json` has a `preview` profile that builds an installable APK. Needs a free Expo account; no Android Studio, no USB:
 
 ```bash
 npx eas-cli@latest login
 npx eas-cli@latest build -p android --profile preview   # first time: let it create the EAS project and an Android keystore
 ```
 
-Open the link it prints on the phone, install the APK (allow installing from the browser), open the app. It runs on its own (no Metro);
-use "Comparteix el resultat" in the diagnostic to send the result.
+Open the link it prints on the phone, install the APK (allow installing from the browser), open the app. It runs on its own (no Metro).
+Before trying it, turn on writing to Health Connect in the watch's own app (Samsung Health: Settings → Health Connect; Garmin Connect:
+needs Android 14+).
 
 **Check it without a phone:** `TZ=Europe/Madrid npx tsx scripts/health-smoke.ts` (sleep score, exertion, form answers, sync window,
-reminder times, and the forecast on a simulated patient whose fatigue follows HRV).
+reminder times, and the forecast's "(rellotge)" notes). Needs Node 20 or newer.
 
-**Which watches give HRV** (checked 2026-12-12, from public sources; brands change this, so ⚠️ re-check on a real phone):
-- **No HRV in Health Connect:** **Garmin** (its official list of shared data has no HRV, and "HRV status" is explicitly not shared:
-  [Tom's Guide](https://www.tomsguide.com/wellness/fitness-trackers/garmin-clarifies-what-data-its-sharing-with-google-health-connect-heres-the-full-list))
-  and **Samsung Galaxy Watch** (Samsung Health keeps HRV to itself, per third-party guides:
-  [Home Assistant community](https://community.home-assistant.io/t/fitbit-garmin-samsung-and-gadgetbridge-data-into-ha-through-health-connect/1026801),
-  [owen282000](https://owen282000.com/life-dashboard/health-connect-home-assistant/)). Sleep, heart rate and workouts do come through
-  from both (⚠️ Samsung's all-day heart rate has been reported missing: check with the diagnostic), so their form still fills in.
-- **HRV in Health Connect:** **Fitbit and Pixel Watch** (Google Health app; one night-time reading,
-  [Home Assistant community](https://community.home-assistant.io/t/fitbit-garmin-samsung-and-gadgetbridge-data-into-ha-through-health-connect/1026801))
-  and **Oura** ([Oura support](https://support.ouraring.com/hc/en-us/articles/10786105824531)). Withings, Polar, Whoop, Zepp, Gadgetbridge: not checked.
-
-⚠️ Limits: not every watch writes HRV to Health Connect (then stress keeps coming from the slider). The population stress weight was learnt
-from *daytime* HRV in the ETH data; many watches only measure HRV at night. Under 4 h of heart rate a day, exertion falls back to workouts.
+⚠️ Limits: Samsung's all-day heart rate has been reported missing from Health Connect
+([Home Assistant community](https://community.home-assistant.io/t/fitbit-garmin-samsung-and-gadgetbridge-data-into-ha-through-health-connect/1026801)).
+Under 4 h of heart rate a day, exertion falls back to workouts.
 Tested in Node and in the web build only, not yet on a real Android phone.
 
 ## What is real and what is example data
