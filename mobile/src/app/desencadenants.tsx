@@ -1,5 +1,5 @@
 /**
- * Screen 3 · "Els meus desencadenants": how much each factor affects this person and the high-fatigue
+ * Screen 3 · "Historial" (route `desencadenants`): how much each factor affects this person and the high-fatigue
  * episodes with the conditions they happened in. Exportable as a PDF for the clinical team.
  * Numbers come from the personal model (`lib/forecast.ts` → `lib/risk-model.ts`). With few check-ins the person can load a
  * simulated patient (demo mode) to see how it works.
@@ -42,7 +42,7 @@ export default function TriggersScreen() {
 
   return (
     <Screen
-      title="Els meus desencadenants"
+      title="Historial"
       subtitle="Com t'afecta cada factor i quan has tingut fatiga alta"
       accessory={demo ? <ExampleDataBadge /> : undefined}>
       <DemoCard demo={demo} daysLearnt={report.daysLearnt} onChange={setDemo} />

@@ -23,7 +23,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="desencadenants" contentStyle={{ backgroundColor: Colors.background }}>
-        <NativeTabs.Trigger.Label>Desencadenants</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Historial</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf={{ default: 'chart.bar.xaxis', selected: 'chart.bar.xaxis' }}
           md="bar_chart"
