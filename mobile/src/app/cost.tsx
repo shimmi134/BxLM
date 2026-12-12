@@ -1,6 +1,6 @@
 /**
- * Screen 4 · "El cost de l'espera" (R4): what the family pays out of pocket between the dependency-benefit
- * application and its resolution. Data stays on the device.
+ * Screen 4 · "Cost" (R4): every expense of the illness up to today, the dependency benefit received since its
+ * resolution, what is left out of pocket, and the days waited for the benefit. Data stays on the device.
  */
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -390,7 +390,6 @@ const styles = StyleSheet.create({
     color: Colors.label,
     fontVariant: ['tabular-nums'],
   },
-  waitDays: { fontFamily: Fonts.rounded, fontSize: 34, lineHeight: 40, fontWeight: '700', color: Colors.label, fontVariant: ['tabular-nums'] },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 8, minHeight: 50 },
   expenseRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   moneyInput: {

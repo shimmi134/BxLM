@@ -13,6 +13,7 @@ import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separato
 import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import {
   FACTOR_TIPS,
+  FATIGUE_BAR_COLOR,
   strengthOf,
   type HighFatigueEpisode,
   type ReportPeriod,
@@ -137,6 +138,26 @@ export default function TriggersScreen() {
           ) : null}
         </Card>
       </Section>
+
+      {report.relapseDays.length ? (
+        <Section
+          title="Possibles brots"
+          footer="Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.">
+          <Card>
+            {report.relapseDays.map((d, i) => (
+              <View key={d.toISOString()}>
+                {i > 0 ? <Separator inset={54} /> : null}
+                <View style={styles.factor}>
+                  <View style={styles.factorIcon}>
+                    <SFIcon icon={{ ios: 'exclamationmark.triangle.fill', android: 'warning', web: 'warning' }} size={20} color={Colors.red} />
+                  </View>
+                  <Text style={[Type.body, { flex: 1 }]}>{formatLongDate(d)}</Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </Section>
+      ) : null}
     </Screen>
   );
 }
@@ -307,7 +328,7 @@ function Timeline({ report }: { report: TriggersReport }) {
                   width={Math.max(1, step * 0.7)}
                   height={yF(0) - yF(d.fatigue)}
                   rx={1}
-                  fill={d.high ? Colors.red : '#C7C7CC'}
+                  fill={d.high ? Colors.red : FATIGUE_BAR_COLOR}
                 />
               ),
             )}
@@ -319,7 +340,7 @@ function Timeline({ report }: { report: TriggersReport }) {
         <Label>Avui</Label>
       </View>
       <View style={styles.timelineLegend}>
-        <LegendSwatch color="#C7C7CC" label="Fatiga" />
+        <LegendSwatch color={FATIGUE_BAR_COLOR} label="Fatiga" />
         <LegendSwatch color={Colors.red} label="Fatiga alta" />
       </View>
     </View>

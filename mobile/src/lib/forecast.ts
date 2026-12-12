@@ -6,6 +6,7 @@
 import {
   EFFECT_REFERENCE,
   FACTOR_INFO,
+  fatigueLevel,
   PRESENT,
   type DailyPoint,
   type FactorId,
@@ -34,7 +35,6 @@ import {
   type DayRecord,
   type DayWeather,
   type FeatureName,
-  type PersonalState,
   type PopulationWeights,
 } from '@/lib/risk-model';
 import type { CheckIn } from '@/lib/store';
@@ -53,16 +53,6 @@ const FEATURE_OF: Record<FactorId, FeatureName> = {
   activity: 'activity',
 };
 
-const LABEL: Record<FeatureName, string> = {
-  fatigue_today: 'la teva fatiga d’avui',
-  sleep: 'el son',
-  activity: 'l’activitat física',
-  stress: 'l’estrès',
-  temp_change: 'els canvis de temperatura',
-  heat: 'la calor',
-  cold: 'el fred',
-};
-
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const clamp10 = (v: number) => Math.max(0, Math.min(10, v));
 
@@ -73,12 +63,8 @@ function toHistory(checkIns: Record<string, CheckIn>): DayRecord[] {
     sleep: c.sleep,
     stress: c.stress,
     activity: c.activity,
+    relapse: c.relapseSymptoms === true,
   }));
-}
-
-/** The person's model, learnt from all stored check-ins (cheap: a few hundred 7×7 updates). */
-export function personalModel(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog): PersonalState {
-  return learnFromHistory(POPULATION, toHistory(checkIns), weatherLog);
 }
 
 /* ------------------------------------------------------------------ */
@@ -106,16 +92,24 @@ const CHECK_IN_LOOK = {
   activity: { icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }, color: Pastel.green },
 } as const;
 
-/** The person's usual fatigue today (the forecast's starting point) and how many days they have logged. */
+/** Rated days before `dateKey`: with fewer than MIN_DAYS_FOR_BASELINE, "usual" is still the population mean. */
+const usualFromPopulation = (history: DayRecord[], dateKey: string) =>
+  history.filter((d) => d.date < dateKey && d.fatigue != null && !d.relapse).length < MIN_DAYS_FOR_BASELINE;
+
+/** The person's usual fatigue today (the forecast's starting point), and whether it is still the population mean. */
 export function getUsualFatigue(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog, todayKey: string) {
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
-  return { usual: round1(usualFatigue(state, history, todayKey, weatherLog)), daysOfData: history.length };
+  return {
+    usual: round1(usualFatigue(state, history, todayKey, weatherLog)),
+    fromPopulation: usualFromPopulation(history, todayKey),
+  };
 }
 
 /**
  * Tomorrow's forecast, or null when the model does not have all its inputs: today's check-in (fatigue, sleep, stress,
- * activity) and today's and tomorrow's temperature. The app never forecasts with missing inputs.
+ * activity) and today's and tomorrow's temperature. The app never forecasts with missing inputs. Also null when today's
+ * check-in reports possible relapse symptoms: a relapse can't be predicted, the person is referred to the clinical team.
  */
 export function getForecast({ weather, todayKey, checkIns, weatherLog }: ForecastInput): FatigueForecast | null {
   const checkIn = checkIns[todayKey];
@@ -124,7 +118,7 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   const wTomorrow: DayWeather | undefined = weather
     ? { tMax: weather.tMaxTomorrow, tMin: weather.tMinTomorrow }
     : weatherLog[tomorrowKey];
-  if (!checkIn || !wToday || !wTomorrow) return null;
+  if (!checkIn || !wToday || !wTomorrow || checkIn.relapseSymptoms) return null;
 
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
@@ -247,30 +241,46 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     const biggest = reasons.reduce((a, b) => (Math.abs(b.contribution) > Math.abs(a.contribution) ? b : a));
     biggest.contribution = round1(biggest.contribution + gap);
   }
-  const label = expected >= 7 ? 'alta' : expected >= 4 ? 'moderada' : 'baixa';
-  const pushing = reasons.filter((r) => r.status === 'effect' && r.contribution > 0 && r.id !== 'other').slice(0, 2);
-  const riskText = `Probabilitat d’un dia de fatiga alta: ${Math.round(p.risk * 100)}%.`;
-  const summary = pushing.length
-    ? `Demà la teva fatiga podria ser ${label}, sobretot per: ${pushing.map((r) => r.title.toLowerCase()).join(' i ')}. ${riskText}`
-    : `S’espera una fatiga semblant a la teva habitual. ${riskText}`;
-
   const z80 = 1.2816; // 80% interval
   return {
     date: addDays(startOfDay(parseDayKey(todayKey)), 1),
     expected,
+    level: fatigueLevel(expected, usual),
     low: round1(clamp10(p.expected - z80 * p.sd)),
     high: round1(clamp10(p.expected + z80 * p.sd)),
     baseline: round1(usual),
     risk: p.risk,
     confidence: state.nDays < CONFIDENCE_DAYS.medium ? 'baixa' : state.nDays < CONFIDENCE_DAYS.high ? 'mitjana' : 'alta',
-    daysOfData: history.length,
     daysLearnt: state.nDays,
-    summary,
     reasons,
-    uncertainty: p.uncertainFeature
-      ? `Encara no sabem bé com t’afecta ${LABEL[p.uncertainFeature]}: per això l’interval és ampli. Cada registre l’afina.`
-      : null,
   };
+}
+
+/** One bar of Demà's week chart: a logged day (high = the shared high-fatigue rule) or tomorrow's forecast. */
+export type WeekDay = { date: Date; value: number | null; high: boolean; kind: 'past' | 'today' | 'tomorrow' };
+
+/** The last six days, today and tomorrow, each marked as a high-fatigue day with the same rule as Historial. */
+export function getWeek(
+  checkIns: Record<string, CheckIn>,
+  weatherLog: WeatherLog,
+  todayKey: string,
+  forecast: FatigueForecast | null,
+): WeekDay[] {
+  const history = toHistory(checkIns);
+  const state = learnFromHistory(POPULATION, history, weatherLog);
+  const today = parseDayKey(todayKey);
+  const logged: WeekDay[] = [6, 5, 4, 3, 2, 1, 0].map((ago) => {
+    const date = addDays(today, -ago);
+    const key = dayKey(date);
+    const ci = checkIns[key];
+    const fatigue = ci?.fatigue ?? null;
+    const high = fatigue !== null && !ci?.relapseSymptoms && isHighFatigueDay(fatigue, usualFatigue(state, history, key, weatherLog));
+    return { date, value: fatigue, high, kind: ago === 0 ? 'today' : 'past' };
+  });
+  return [
+    ...logged,
+    { date: addDays(today, 1), value: forecast?.expected ?? null, high: forecast?.level.id === 'high', kind: 'tomorrow' },
+  ];
 }
 
 /* ------------------------------------------------------------------ */
@@ -317,14 +327,15 @@ export function getTriggersReport(
     const prev = checkIns[prevKey];
     // Same high-fatigue rule as the forecast: ≥ usual + 1.5 or ≥ 7, with the usual level the person had at that date.
     const usual = usualFatigue(state, history, key, weatherLog);
-    daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null, high: ci ? isHighFatigueDay(ci.fatigue, usual) : false });
+    const relapse = ci?.relapseSymptoms === true;
+    daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null, high: ci && !relapse ? isHighFatigueDay(ci.fatigue, usual) : false });
     if (!ci) continue;
     days.push({
       date,
       fatigue: ci.fatigue,
       usual,
-      // With fewer than MIN_DAYS_FOR_BASELINE rated days before it, "usual" is still the population mean, not the person's.
-      usualFromPopulation: history.filter((d) => d.date < key && d.fatigue != null).length < MIN_DAYS_FOR_BASELINE,
+      relapse,
+      usualFromPopulation: usualFromPopulation(history, key),
       fatiguePrev: prev?.fatigue ?? null,
       usualPrev: prev ? usualFatigue(state, history, prevKey, weatherLog) : null,
       tMax: w ? Math.round(w.tMax) : null,
@@ -370,7 +381,11 @@ export function getTriggersReport(
     demo,
     daysLearnt: state.nDays,
     factors,
-    episodes: days.filter((d) => isHighFatigueDay(d.fatigue, d.usual)).sort((x, y) => y.date.getTime() - x.date.getTime()),
+    // A possible relapse is not a pseudo-relapse: those days are listed apart, never as high-fatigue episodes.
+    episodes: days
+      .filter((d) => !d.relapse && isHighFatigueDay(d.fatigue, d.usual))
+      .sort((x, y) => y.date.getTime() - x.date.getTime()),
+    relapseDays: days.filter((d) => d.relapse).map((d) => d.date).reverse(),
     daily,
   };
 }

@@ -259,6 +259,15 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   </table>
   <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 90 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.${report.episodes.some((e) => e.usualFromPopulation) ? ' * Amb menys de 5 dies de registre previs, la fatiga habitual és la mitjana de persones amb EM.' : ''}</div>
 
+  ${
+    report.relapseDays.length
+      ? `<h2>Dies amb possibles símptomes de brot</h2>
+  <p class="small">El pacient va indicar símptomes nous, o que van empitjorar i van durar més de 24 hores, aquests dies: <b>${report.relapseDays
+    .map((d) => esc(formatShortDate(d)))
+    .join(', ')}</b>. No compten com a episodis de fatiga alta i el model no n'aprèn. Requereixen valoració clínica.</p>`
+      : ''
+  }
+
   <div class="notes">
     <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 90 dies anteriors amb registre, sense l'efecte de la temperatura). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
     <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>

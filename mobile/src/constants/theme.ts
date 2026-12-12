@@ -81,20 +81,6 @@ export const Radius = {
   icon: 8,
 } as const;
 
-/** Space kept free at the bottom of each screen for the tab bar. */
 /** Space under each screen's content so the floating tab bar does not cover it (the safe area is added separately). */
 export const BottomTabInset = Platform.select({ ios: 72, android: 76, web: 104 }) ?? 0;
 export const MaxContentWidth = 640;
-
-/** Colour that represents a fatigue level 0–10. */
-export function fatigueColor(value: number): string {
-  if (value >= 7) return Colors.red;
-  if (value >= 4) return Colors.orange;
-  return Colors.green;
-}
-
-export function fatigueLabel(value: number): string {
-  if (value >= 7) return 'alta';
-  if (value >= 4) return 'moderada';
-  return 'baixa';
-}

@@ -21,6 +21,12 @@ Why this definition:
 - ⚠️ The 1.5-point margin is a team design choice, not a validated clinical threshold (we found no MCID for a daily fatigue VAS). It is a single constant
   (`BAD_DAY_DELTA` in `risk_model.py`) and worth asking the mentors about.
 - **Red flags** (new symptoms, symptoms lasting > 24 h, or fever) skip the model and show a "contact your MS team" message (`red_flag_check`).
+  **In the app** the daily check-in asks it as one yes/no ("new symptoms, or worse and lasting more than 24 h?"). A "yes" day gets no forecast
+  and is **left out of learning** (both pairs that touch it), of the usual fatigue and of the sleep/stress/activity baselines (`relapse` in
+  `risk-model.ts`): a relapse is not predictable, so it must not teach the model what a pseudo-relapse looks like. It is never counted as a
+  high-fatigue day. The Python reference has no such flag; the parity fixtures have none, so they still match.
+- **Pseudo-relapse risk shown on Demà:** the probability of a high-fatigue day, in words: baix (< 20%), moderat (20–50%), alt (≥ 50%, i.e. the
+  expected fatigue reaches the high-fatigue rule). ⚠️ The 20% / 50% cut-offs are a team design choice.
 
 ## 2. The model: the team's weighted sum, made Bayesian
 
@@ -116,7 +122,7 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
 ## 5c. In the Expo app
 - **[`mobile/src/lib/risk-model.ts`](../mobile/src/lib/risk-model.ts)**: the model in plain TypeScript (no React Native imports). It holds `createPersonalState`,
   `update` (exact Bayesian update), `predict`, `buildFeatures`, `learnFromHistory` and `weightTable`.
-- **[`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts)**: `getForecast()` for the Demà screen and `getTriggersReport()` for Desencadenants and the PDF. They return
+- **[`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts)**: `getForecast()` for the Demà screen and `getTriggersReport()` for Historial (`desencadenants.tsx`) and the PDF. They return
   the same types the prototype's placeholders returned (`mobile/src/data/factors.ts`). All explanation text is in Catalan.
 - **Learning without extra state:** the personal model is rebuilt from the stored check-ins and the daily temperatures each time
   (`learnFromHistory`: every pair of consecutive check-ins is one learning day). The Demà screen saves today's and tomorrow's max/min temperature
@@ -124,7 +130,7 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
 - **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 90 days (the same window as the usual fatigue, §5e). ⚠️ The ETH weights
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
-- **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
+- **Demo mode:** with fewer than 14 learning days, Historial offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
   and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.
 - **Check it matches Python:** `python model/ts/make_parity_fixture.py`, then `npx tsx model/ts/parityCheck.ts` from the repo root.
 

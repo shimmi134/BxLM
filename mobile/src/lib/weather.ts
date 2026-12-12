@@ -111,10 +111,12 @@ export type WeatherState =
 
 /**
  * Tomorrow's weather for `today`. `onLoaded` (optional, keep it stable) receives every day's max/min when a fetch succeeds.
+ * Nothing is requested (no location permission, no network) while `enabled` is false, i.e. before the person's consent.
  */
 export function useTomorrowWeather(
   today: string,
   onLoaded?: (days: TomorrowWeather['days']) => void,
+  enabled = true,
 ): WeatherState & { reload: () => void } {
   const cached = cache && cache.day === today ? cache.weather : null;
   const [state, setState] = useState<WeatherState>(
@@ -123,6 +125,7 @@ export function useTomorrowWeather(
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     if (cache && cache.day === today && attempt === 0) return;
     let cancelled = false;
     getTomorrowWeather()
@@ -139,7 +142,7 @@ export function useTomorrowWeather(
     return () => {
       cancelled = true;
     };
-  }, [today, attempt, onLoaded]);
+  }, [today, attempt, onLoaded, enabled]);
 
   const reload = useCallback(() => {
     cache = null;

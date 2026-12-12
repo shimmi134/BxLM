@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 
 import AppTabs from '@/components/app-tabs';
+import { ConsentSheet } from '@/components/consent-sheet';
 import { Colors } from '@/constants/theme';
 import { AppDataProvider, useAppData } from '@/lib/store';
 
@@ -18,9 +19,17 @@ export default function RootLayout() {
         <StatusBar style="dark" />
         <AppTabs />
         <StartScreen />
+        <ConsentGate />
       </AppDataProvider>
     </ThemeProvider>
   );
+}
+
+/** First launch: the consent screen covers the app until the person accepts (nothing is asked or sent before). */
+function ConsentGate() {
+  const { ready, consent, saveConsent } = useAppData();
+  if (!ready || consent) return null;
+  return <ConsentSheet visible initial={null} onSave={saveConsent} />;
 }
 
 /**

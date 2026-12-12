@@ -10,6 +10,30 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Relapse question in the check-in; pseudo-relapse risk on Demà
+- **Decision:** the check-in adds one yes/no: "new symptoms, or worse and lasting more than 24 h?" (possible relapse). "Yes" → Avui and
+  Demà show "Podria ser un brot" (clinical team / 112), no forecast that day, and the day is left out of the model's learning, usual fatigue
+  and baselines; Historial and the PDF list those days apart, never as high-fatigue days. Demà's hero adds "Risc de pseudobrot" (baix /
+  moderat / alt from the probability of a high-fatigue day: < 20%, 20–50%, ≥ 50% ⚠️ team choice). The high-fatigue (pseudo-relapse) day
+  keeps the combined rule ≥ usual + 1.5 or ≥ 7.
+- **Why:** the brief separates relapses (> 24 h, new lesion: not predictable, refer) from pseudo-relapses (< 24 h, triggered: predict).
+  Learning from relapse days would teach the model a pattern it cannot predict. The app says "podria ser" because it does not diagnose.
+- **Alternatives considered:** only a fixed threshold (flags the same high-baseline people every day) or only the relative rule (someone
+  with high usual fatigue would never get an alert); see `docs/07-risk-model.md` §1.
+- **Agreed by:** Miquel (asked for it). Rest of the team: pending. ⚠️ Ask the mentors whether the 1.5-point margin and the question wording are right.
+
+## 2026-12-12: One fatigue rule in Demà; consent screen; weather source shown
+- **Decision:** (1) Demà's label and colours use the shared high-fatigue rule (≥ usual + 1.5 or ≥ 7): "Dia de fatiga alta",
+  "Més fatiga del normal" (≥ usual + 0.5) or "Fatiga normal per a tu"; the week chart paints high-fatigue days red as Historial does.
+  The fixed 4 / 7 scale (baixa / moderada / alta) is gone. (2) A consent screen on first launch (data stays on the phone, only the
+  coarse location leaves it, not a diagnosis; separate opt-ins for clinical team, anonymous research, aggregated cost statistics),
+  reopenable from Avui; no location request before accepting. (3) Demà says which place the temperature is for and credits
+  Open-Meteo.com. (4) Personal weights may stay negative and show as "Et sol ajudar" (no change).
+- **Why:** before, a person with usual fatigue 3 and a forecast of 5 had a high-fatigue day for the model and Historial but read
+  "Fatiga moderada" on Demà. Privacy by design and granular consent are non-negotiables of the brief. Open-Meteo's CC BY 4.0 licence
+  requires attribution, and the person should know when Barcelona is used instead of their location.
+- **Agreed by:** Miquel. Rest of the team: pending.
+
 ## 2026-12-12: Costes: care as an expense category; no legal-term comparison
 - **Decision:** the Cost screen no longer imputes unpaid family care (hours × €/h). Paid care is an expense category
   ("Cura i assistència") like therapies or transport. No 180-day legal term or 60-day Pla CURA comparison; the days waited
@@ -32,7 +56,7 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
   90 rated days, each minus what heat, cold and temperature change are already known to add for that person. It was a plain
-  28-day rolling mean. Sleep, stress and activity are still compared with the last 28 days.
+  28-day rolling mean. Sleep, stress and activity are still compared with the last 28 days (changed to 90 days later, see above).
 - **Why:** on simulated patients with a known heat effect (+0.25/°C) the rolling mean absorbed hot spells and the model learnt
   +0.08/°C. With the correction it learns +0.20–0.23, predicts better and stays calibrated (`docs/07-risk-model.md` §5d).
 - **Agreed by:** Marc.

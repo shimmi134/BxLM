@@ -12,6 +12,9 @@
  *   needs to be saved.
  * - Pure TypeScript, no React Native imports: it is checked against the Python reference by model/ts/parityCheck.ts.
  *
+ * - Days with possible relapse symptoms (`relapse`) are left out of everything the model learns: the learning pairs, the
+ *   usual fatigue and the sleep/stress/activity baselines. Only pseudo-relapse days are predictable, so only they may teach it.
+ *
  * Details, evidence and limits: docs/07-risk-model.md. Not a diagnosis: relapses are out of scope (see SafetyCard).
  */
 
@@ -49,6 +52,8 @@ export type DayRecord = {
   sleep?: number | null; // sleep quality 0–10 (higher = better) or hours; only compared with the person's own values
   stress?: number | null; // 0–10
   activity?: number | null; // 0–10
+  /** Possible relapse that day (new symptoms or > 24 h): the day is ignored for learning and baselines. */
+  relapse?: boolean;
 };
 
 export type DayWeather = { tMax: number; tMin: number };
@@ -72,8 +77,6 @@ export type Prediction = {
   risk: number; // 0–1
   contributions: Record<FeatureName, number>;
   values: Record<FeatureName, number>;
-  /** The input whose still-unknown personal weight makes this forecast uncertain, if any. */
-  uncertainFeature: FeatureName | null;
   daysLearnt: number;
 };
 
@@ -101,10 +104,10 @@ function erfc(x: number): number {
   return x >= 0 ? r : 2 - r;
 }
 
-/** Days strictly before `date`, most recent first, within the window. */
+/** Days strictly before `date` (possible-relapse days left out), most recent first, within the window. */
 function recent(history: DayRecord[], date: string, window = BASELINE_WINDOW_DAYS): DayRecord[] {
   return history
-    .filter((d) => d.date < date)
+    .filter((d) => d.date < date && !d.relapse)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, window);
 }
@@ -237,6 +240,7 @@ export function learnFromHistory(
   for (const today of days) {
     const tomorrow = byDate.get(shiftDay(today.date, 1));
     if (!tomorrow || !isNum(tomorrow.fatigue)) continue;
+    if (today.relapse || tomorrow.relapse) continue; // a relapse is not a predictable day: don't learn from it
     const usual = usualFatigue(state, history, today.date, weather);
     const x = buildFeatures(state, today, today.date, history, usual, weather[today.date], weather[tomorrow.date]);
     state = update(state, x, tomorrow.fatigue - usual);
@@ -251,8 +255,6 @@ export function predict(state: PersonalState, x: number[], usual: number): Predi
   const variance = s2 + dot(x, matVec(state.cov, x));
   const threshold = Math.min(BAD_DAY_DELTA, BAD_DAY_ABSOLUTE - usual);
   const risk = 0.5 * erfc((threshold - mu) / Math.sqrt(variance) / Math.SQRT2);
-  const perFeatureVar = x.map((xi, i) => xi * xi * state.cov[i][i]);
-  const iMax = perFeatureVar.indexOf(Math.max(...perFeatureVar));
   return {
     usual,
     expected: Math.min(10, Math.max(0, usual + mu)),
@@ -260,7 +262,6 @@ export function predict(state: PersonalState, x: number[], usual: number): Predi
     risk,
     contributions: record(contrib),
     values: record(x),
-    uncertainFeature: perFeatureVar[iMax] > s2 ? FEATURE_NAMES[iMax] : null,
     daysLearnt: state.nDays,
   };
 }

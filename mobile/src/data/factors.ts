@@ -1,5 +1,6 @@
 /**
- * The six factors the app talks about (team decision 2026-12-12, docs/decisions.md) and the types the screens use.
+ * The seven factors the app talks about (the six agreed in docs/decisions.md, 2026-12-12, plus fatigue of the day before)
+ * and the types the screens use.
  * The numbers behind them come from the model in `src/lib/forecast.ts` + `src/lib/risk-model.ts`.
  */
 import type { SFSymbol } from 'expo-symbols';
@@ -132,22 +133,46 @@ export type ForecastReason = {
   color: string;
 };
 
+/**
+ * How tomorrow's (or a day's) fatigue compares with the person's usual level, with the one high-fatigue rule the whole app
+ * uses (≥ usual + 1.5 or ≥ 7). "above" starts half a point over usual, the same band Demà calls "com sempre".
+ */
+export type FatigueLevel = { id: 'high' | 'above' | 'usual'; label: string; color: string };
+
+export function fatigueLevel(value: number, usual: number): FatigueLevel {
+  if (isHighFatigueDay(value, usual)) return { id: 'high', label: 'Dia de fatiga alta', color: Pastel.red };
+  if (value >= usual + 0.5) return { id: 'above', label: 'Més fatiga del normal', color: Pastel.orange };
+  return { id: 'usual', label: 'Fatiga normal per a tu', color: Pastel.green };
+}
+
+/**
+ * Risk of a pseudo-relapse day tomorrow, from the model's probability of a high-fatigue day (the app's stand-in for a
+ * pseudo-relapse: a temporary worsening, under 24 h, often from heat or exhaustion). ⚠️ The 20% and 50% cut-offs are a team
+ * design choice. 50% is where the expected fatigue reaches the high-fatigue rule, so "alt" matches "Dia de fatiga alta".
+ */
+export function pseudoRelapseRisk(risk: number): { label: string; color: string } {
+  if (risk >= 0.5) return { label: 'alt', color: Pastel.red };
+  if (risk >= 0.2) return { label: 'moderat', color: Pastel.orange };
+  return { label: 'baix', color: Pastel.green };
+}
+
+/** Colour of an ordinary (not high-fatigue) day's bar in the charts of Demà and Historial. */
+export const FATIGUE_BAR_COLOR = '#C7C7CC';
+
 export type FatigueForecast = {
   date: Date;
   expected: number;
+  /** Expected fatigue against the usual level (same rule as the high-fatigue days in Historial). */
+  level: FatigueLevel;
   low: number;
   high: number;
   baseline: number;
   /** Probability (0–1) of a high-fatigue day: ≥ usual + 1.5 or ≥ 7. */
   risk: number;
   confidence: 'baixa' | 'mitjana' | 'alta';
-  daysOfData: number;
   /** Days the personal model has learnt from (pairs of consecutive check-ins). */
   daysLearnt: number;
-  summary: string;
   reasons: ForecastReason[];
-  /** Why the forecast is uncertain, when one input dominates the uncertainty. */
-  uncertainty: string | null;
 };
 
 /* ------------------------------------------------------------------ */
@@ -160,6 +185,8 @@ export type HighFatigueEpisode = {
   fatigue: number;
   /** The person's usual fatigue at that date (last 90 rated days without the weather's known effect, or the population value). */
   usual: number;
+  /** True when the person reported possible relapse symptoms that day (then it is not a high-fatigue episode). */
+  relapse: boolean;
   /** True while the person had fewer than 5 rated days before that date, so `usual` is the population mean. */
   usualFromPopulation: boolean;
   /** Fatigue logged the day before, and the usual level then (null = not logged). */
@@ -219,6 +246,8 @@ export type TriggersReport = {
   daysLearnt: number;
   factors: TriggerFactor[];
   episodes: HighFatigueEpisode[];
+  /** Days in the period with possible relapse symptoms, newest first: not counted as high-fatigue days, not learnt from. */
+  relapseDays: Date[];
   daily: DailyPoint[];
 };
 

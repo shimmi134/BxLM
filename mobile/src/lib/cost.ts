@@ -32,10 +32,6 @@ export type CostData = {
   example?: boolean;
 };
 
-/** Legal maximum from application to resolution, Llei 39/2006 (proposal slide 7). */
-export const LEGAL_MAX_DAYS = 180;
-/** Pla CURA target (Govern de Catalunya, 2026; proposal slide 7). */
-export const PLA_CURA_TARGET_DAYS = 60;
 export const EMPTY_COST_DATA: CostData = {
   applicationDate: null,
   resolved: false,
@@ -116,8 +112,6 @@ export type CostSummary = {
   outOfPocket: number;
   byCategory: Record<ExpenseCategory, number>;
   perExpense: Record<string, { occurrences: number; total: number }>;
-  daysOverLegal: number;
-  daysOverTarget: number;
 };
 
 export function summarise(data: CostData, today: Date = new Date()): CostSummary | null {
@@ -158,8 +152,6 @@ export function summarise(data: CostData, today: Date = new Date()): CostSummary
     outOfPocket: Math.max(0, total - aidPayments * (data.aidMonthly ?? 0)),
     byCategory,
     perExpense,
-    daysOverLegal: Math.max(0, daysWaited - LEGAL_MAX_DAYS),
-    daysOverTarget: Math.max(0, daysWaited - PLA_CURA_TARGET_DAYS),
   };
 }
 
