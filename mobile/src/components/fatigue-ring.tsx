@@ -2,7 +2,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { Colors, Fonts, inkOf, withAlpha } from '@/constants/theme';
+import { Colors, Fonts, inkOf, withAlpha, weight } from '@/constants/theme';
 import { formatNumber } from '@/lib/format';
 
 /** `color`: the level's colour (see `fatigueLevel`), so the ring matches the label under it. */
@@ -36,6 +36,6 @@ export function FatigueRing({ value, color, size = 168, stroke = 16 }: { value: 
 
 const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
-  value: { fontFamily: Fonts.rounded, fontSize: 48, lineHeight: 54, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  max: { fontFamily: Fonts.sans, fontSize: 15, fontWeight: '600', color: Colors.secondaryLabel },
+  value: { fontFamily: Fonts.rounded, fontSize: 48, lineHeight: 54, ...weight('700'), fontVariant: ['tabular-nums'] },
+  max: { fontFamily: Fonts.sans, fontSize: 15, ...weight('600'), color: Colors.secondaryLabel },
 });

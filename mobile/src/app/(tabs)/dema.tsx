@@ -11,7 +11,7 @@ import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { FatigueRing } from '@/components/fatigue-ring';
 import { RelapseAlert } from '@/components/relapse-alert';
 import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
+import { Colors, Fonts, Ink, Spacing, Tints, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 import {
   contributionStrength,
   FATIGUE_BAR_COLOR,
@@ -94,8 +94,8 @@ export default function TomorrowScreen() {
             : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
         }>
         <Card style={styles.usualCard}>
-          <View style={[styles.usualIcon, { backgroundColor: Tints.orange }]}>
-            <SFIcon icon={{ ios: 'person.fill', android: 'person', web: 'person' }} size={18} color={Colors.orange} />
+          <View style={[styles.usualIcon, { backgroundColor: Tints.blue }]}>
+            <SFIcon icon={{ ios: 'person.fill', android: 'person', web: 'person' }} size={18} color={Ink.blue} />
           </View>
           <Text style={[Type.body, { flex: 1 }]}>La teva fatiga habitual</Text>
           <Text style={[styles.usualValue, { color: Colors.label }]}>{formatNumber(usual.usual, 1)}</Text>
@@ -331,7 +331,7 @@ function WeekChart({ days }: { days: WeekDay[] }) {
       </View>
       <View style={styles.chartLabels}>
         {days.map((d) => (
-          <Text key={d.date.toISOString()} style={[styles.chartLabel, d.kind !== 'past' && { color: Colors.label, fontWeight: '600' }]}>
+          <Text key={d.date.toISOString()} style={[styles.chartLabel, d.kind !== 'past' && { color: Colors.label, ...weight('600') }]}>
             {d.kind === 'today' ? 'Avui' : d.kind === 'tomorrow' ? 'Demà' : weekdayInitial(d.date)}
           </Text>
         ))}
@@ -381,7 +381,7 @@ const styles = StyleSheet.create({
   heroEyebrow: {
     alignSelf: 'flex-start',
     color: Colors.label,
-    fontWeight: '700',
+    ...weight('700'),
     letterSpacing: 0.3,
     marginLeft: Spacing.lg - Spacing.xl,
     marginTop: Spacing.md - Spacing.xl,
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.lg,
     gap: Spacing.sm,
   },
-  statTitle: { ...Type.subheadline, fontWeight: '700', color: Colors.label, letterSpacing: 0.3 },
+  statTitle: { ...Type.subheadline, ...weight('700'), color: Colors.label, letterSpacing: 0.3 },
   statBody: { gap: Spacing.sm },
   rangeTrack: { height: 10, borderRadius: 5, backgroundColor: Colors.fill, overflow: 'hidden' },
   rangeBand: { position: 'absolute', top: 0, bottom: 0, borderRadius: 5 },
@@ -402,16 +402,16 @@ const styles = StyleSheet.create({
   rangeScale: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
   meter: { flexDirection: 'row', gap: 4 },
   meterStep: { flex: 1, height: 10, borderRadius: 5 },
-  statValue: { fontFamily: Fonts.rounded, fontSize: 24, fontWeight: '700', color: Colors.label, fontVariant: ['tabular-nums'] },
+  statValue: { fontFamily: Fonts.rounded, fontSize: 24, ...weight('700'), color: Colors.label, fontVariant: ['tabular-nums'] },
   bullet: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   bulletIcon: { width: 26, alignItems: 'center' },
   bulletRight: { alignItems: 'flex-end', gap: 3 },
   strengthTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
-  strengthText: { ...Type.caption1, fontWeight: '600' },
+  strengthText: { ...Type.caption1, ...weight('600') },
   weight: { ...Type.caption2, color: Colors.secondaryLabel, fontVariant: ['tabular-nums'] },
   usualCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   usualIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
-  usualValue: { fontFamily: Fonts.rounded, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  usualValue: { fontFamily: Fonts.rounded, fontSize: 22, ...weight('700'), fontVariant: ['tabular-nums'] },
   legend: { marginTop: Spacing.sm, gap: 4 },
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },

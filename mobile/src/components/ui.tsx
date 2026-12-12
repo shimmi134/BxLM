@@ -27,7 +27,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Icon } from '@/data/factors';
-import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
+import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 
 /* ------------------------------ Screen ------------------------------ */
 
@@ -135,9 +135,9 @@ function HealthBackdrop({ height }: { height: number }) {
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={hue} x1="0" y1="1" x2="1" y2="0">
-            <Stop offset="0" stopColor="#97DFC0" />
-            <Stop offset="0.5" stopColor="#8ED2D6" />
-            <Stop offset="1" stopColor="#8DB6F2" />
+            <Stop offset="0" stopColor={Colors.green} />
+            <Stop offset="0.5" stopColor={Colors.teal} />
+            <Stop offset="1" stopColor={Colors.blue} />
           </LinearGradient>
           <LinearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={Colors.background} stopOpacity={0} />
@@ -334,7 +334,7 @@ export function Button({
         style={[
           Type.headline,
           { color: disabled ? Colors.secondaryLabel : palette.fg },
-          variant === 'plain' && { fontWeight: '400' },
+          variant === 'plain' && { ...weight('400') },
         ]}>
         {title}
       </Text>
@@ -347,14 +347,14 @@ export function Button({
 export function Badge({ label, color = Colors.orange, tint }: { label: string; color?: string; tint?: string }) {
   return (
     <View style={[styles.badge, { backgroundColor: tint ?? withAlpha(color, 0.35) }]}>
-      <Text style={[Type.caption1, { color: inkOf(color), fontWeight: '600' }]}>{label}</Text>
+      <Text style={[Type.caption1, { color: inkOf(color), ...weight('600') }]}>{label}</Text>
     </View>
   );
 }
 
 /** Marks screens that show the simulated demo patient. */
 export function ExampleDataBadge() {
-  return <Badge label="Dades d'exemple" color={Ink.orange} tint={Tints.yellow} />;
+  return <Badge label="Dades d'exemple" color={Colors.teal} />;
 }
 
 /* ----------------------------- Text helpers ----------------------------- */
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   },
   bubbleRound: { width: 44 },
   bubblePill: { gap: 4, paddingLeft: 12, paddingRight: 16 },
-  eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
+  eyebrow: { ...Type.footnote, ...weight('600'), color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },
   subtitle: { color: Colors.secondaryLabel, marginTop: 2 },
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
   cardTitle: {
     ...Type.subheadline,
-    fontWeight: '700',
+    ...weight('700'),
     color: Colors.label,
     letterSpacing: 0.3,
     paddingHorizontal: Spacing.lg,

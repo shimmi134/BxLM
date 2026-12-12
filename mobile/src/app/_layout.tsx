@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ConsentSheet } from '@/components/consent-sheet';
 import { VoiceModeBar } from '@/components/voice-mode-bar';
 import { VoiceModeIntro } from '@/components/voice-mode-intro';
-import { Colors } from '@/constants/theme';
+import { Colors, InterFiles } from '@/constants/theme';
 import { AppDataProvider, useAppData } from '@/lib/store';
 import { useVoiceMode, VoiceModeProvider } from '@/lib/voice/voice-mode';
 
@@ -15,6 +16,9 @@ const theme = {
 };
 
 export default function RootLayout() {
+  // Inter, the typeface used outside iOS (see `Fonts` in theme.ts). If it fails to load, the system font is used.
+  const [fontsLoaded, fontError] = useFonts(InterFiles);
+  if (!fontsLoaded && !fontError) return null;
   return (
     <ThemeProvider value={theme}>
       <AppDataProvider>

@@ -5,10 +5,10 @@
 html,
 body {
   background-color: #f2f2f7;
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, sans-serif;
+  font-family: Inter_400Regular, 'Segoe UI', Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 input[type='range'] {
-  accent-color: #8eb8f5;
+  accent-color: #88acf2;
 }

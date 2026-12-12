@@ -46,22 +46,22 @@ export const CATEGORY_INFO: Record<
 > = {
   fisio: {
     label: 'Fisioteràpia i entrenament',
-    color: Pastel.teal,
+    color: Pastel.blue,
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
   },
   transport: {
     label: 'Desplaçaments',
-    color: Pastel.blue,
+    color: Pastel.indigo,
     icon: { ios: 'car.fill', android: 'directions_car', web: 'directions_car' },
   },
   material: {
     label: 'Adaptacions i material',
-    color: Pastel.purple,
+    color: Pastel.green,
     icon: { ios: 'wrench.and.screwdriver.fill', android: 'build', web: 'build' },
   },
   cura: {
     label: 'Cura i assistència',
-    color: Pastel.pink,
+    color: Pastel.teal,
     icon: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
   },
   altres: {
