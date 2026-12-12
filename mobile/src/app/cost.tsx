@@ -4,18 +4,15 @@
  */
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { DateField } from '@/components/date-field';
 import { ExpenseSheet } from '@/components/expense-sheet';
-import { Bar, Button, Card, IconTile, Label, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, IconTile, Label, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing, Tints, Type } from '@/constants/theme';
 import {
-  CARE_COLOR,
   CATEGORY_INFO,
-  DEFAULT_CARE_HOURLY_RATE,
   EMPTY_COST_DATA,
-  LEGAL_MAX_DAYS,
-  PLA_CURA_TARGET_DAYS,
   RECURRENCE_LABEL,
   exampleCostData,
   summarise,
@@ -35,10 +32,7 @@ export default function CostScreen() {
   };
   const summary = useMemo(() => summarise(cost, parseDayKey(today)), [cost, today]);
 
-  const header = {
-    title: "El cost de l'espera",
-    subtitle: 'El que pagueu de la vostra butxaca abans que arribin els ajuts a la dependència',
-  };
+  const header = { title: 'Cost' };
 
   if (!ready) return <Screen {...header}>{null}</Screen>;
 
@@ -50,7 +44,7 @@ export default function CostScreen() {
           <Text style={[Type.title3, { textAlign: 'center' }]}>Aquest cost no surt en cap estadística</Text>
           <Text style={[Type.subheadline, styles.emptyText]}>
             Anota la data en què vau demanar l&apos;ajut i les despeses mentre espereu: teràpies, desplaçaments, material i
-            hores de cura de la família. L&apos;app ho converteix en una xifra.
+            cuidadores. L&apos;app ho converteix en una xifra.
           </Text>
           <Button
             title="Comença"
@@ -65,8 +59,8 @@ export default function CostScreen() {
   }
 
   const appDate = parseDayKey(cost.applicationDate);
-  const categories = (Object.keys(CATEGORY_INFO) as ExpenseCategory[]).filter((c) => summary.byCategory[c] > 0);
-  const maxPart = Math.max(summary.careTotal, ...categories.map((c) => summary.byCategory[c]), 1);
+  // Biggest spend first, in the ring and in its legend (categories at 0 € go last).
+  const categories = (Object.keys(CATEGORY_INFO) as ExpenseCategory[]).sort((a, b) => summary.byCategory[b] - summary.byCategory[a]);
   const stillWaiting = !cost.resolved;
 
   return (
@@ -80,45 +74,54 @@ export default function CostScreen() {
         </View>
       ) : null}
 
-      {/* Hero */}
+      {/* Hero: expenses − aid received = out of pocket */}
       <Card style={styles.hero}>
         <Text style={[Type.subheadline, styles.heroEyebrow]}>
           {stillWaiting ? 'PORTEU PAGAT DE LA VOSTRA BUTXACA' : 'HEU PAGAT DE LA VOSTRA BUTXACA'}
         </Text>
         <Text style={styles.heroValue} adjustsFontSizeToFit numberOfLines={1}>
-          {formatEuro(summary.total)}
+          {formatEuro(summary.outOfPocket)}
         </Text>
         <Text style={[Type.subheadline, { color: Colors.secondaryLabel, textAlign: 'center' }]}>
-          en {summary.daysWaited} dies d&apos;espera · {formatEuro(summary.perDay, 2)} per dia
+          {stillWaiting ? `Porteu ${summary.daysWaited} dies esperant l'ajut` : `Vau esperar l'ajut ${summary.daysWaited} dies`}
         </Text>
-
-        <View style={styles.split}>
-          <View style={[styles.splitPart, { flex: Math.max(summary.cashTotal, 0.0001), backgroundColor: Colors.blue }]} />
-          <View style={[styles.splitPart, { flex: Math.max(summary.careTotal, 0.0001), backgroundColor: CARE_COLOR }]} />
+        <View style={styles.heroSeparator} />
+        <View style={styles.heroRow}>
+          <Text style={[Type.body, { flex: 1 }]}>Despeses totals</Text>
+          <Text style={[Type.headline, { fontVariant: ['tabular-nums'] }]}>{formatEuro(summary.total)}</Text>
         </View>
-        <View style={styles.splitLegend}>
-          <LegendValue color={Colors.blue} label="Diners gastats" value={formatEuro(summary.cashTotal)} />
-          <LegendValue color={CARE_COLOR} label="Valor de la cura informal" value={formatEuro(summary.careTotal)} />
+        <View style={styles.heroRow}>
+          <Text style={[Type.body, { flex: 1 }]}>Ajut rebut</Text>
+          <Text style={[Type.headline, { fontVariant: ['tabular-nums'] }]}>
+            {summary.aidReceived > 0 ? `− ${formatEuro(summary.aidReceived)}` : formatEuro(0)}
+          </Text>
         </View>
+        <Label style={{ alignSelf: 'stretch' }}>
+          {!cost.resolved
+            ? "Encara no ha arribat la resolució de l'ajut."
+            : cost.aidMonthly === null
+              ? "Indica l'import de l'ajut a la sol·licitud per veure'l aquí."
+              : `${summary.aidPayments} ${summary.aidPayments === 1 ? 'mes' : 'mesos'} de ${formatEuro(cost.aidMonthly, cost.aidMonthly % 1 ? 2 : 0)} des de la resolució.`}
+        </Label>
       </Card>
 
-      {/* Waiting time */}
-      <Section
-        title="Temps d'espera"
-        footer={`Termini legal: ${LEGAL_MAX_DAYS} dies (Llei 39/2006). Objectiu del Pla CURA: ${PLA_CURA_TARGET_DAYS} dies (Govern de Catalunya, 2026).`}>
-        <Card style={{ padding: Spacing.lg, gap: Spacing.md }}>
-          <WaitBar label={stillWaiting ? 'Vosaltres (i seguiu esperant)' : 'Vosaltres'} days={summary.daysWaited} max={Math.max(summary.daysWaited, LEGAL_MAX_DAYS)} color={summary.daysOverLegal > 0 ? Colors.red : Colors.orange} bold />
-          <WaitBar label="Termini legal" days={LEGAL_MAX_DAYS} max={Math.max(summary.daysWaited, LEGAL_MAX_DAYS)} color={Colors.gray} />
-          <WaitBar label="Objectiu Pla CURA" days={PLA_CURA_TARGET_DAYS} max={Math.max(summary.daysWaited, LEGAL_MAX_DAYS)} color={Colors.green} />
-          {summary.daysOverLegal > 0 ? (
-            <View style={styles.overBox}>
-              <SFIcon icon={{ ios: 'clock.badge.exclamationmark.fill', android: 'schedule', web: 'schedule' }} size={18} color={Colors.red} />
-              <Text style={[Type.subheadline, { flex: 1 }]}>
-                <Text style={{ fontWeight: '600' }}>{summary.daysOverLegal} dies més</Text> del termini legal. En aquests dies
-                heu pagat {formatEuro(summary.perDay * summary.daysOverLegal)}.
-              </Text>
-            </View>
-          ) : null}
+      {/* Where the money goes, by category (always shown, also at 0 €) */}
+      <Section title="On van els diners">
+        <Card style={{ padding: Spacing.lg, gap: Spacing.lg }}>
+          <CategoryPie
+            parts={categories.map((c) => ({ key: c, value: summary.byCategory[c], color: CATEGORY_INFO[c].color }))}
+            total={summary.total}
+          />
+          <View style={{ gap: Spacing.sm }}>
+            {categories.map((c) => (
+              <LegendRow
+                key={c}
+                label={CATEGORY_INFO[c].label}
+                value={summary.byCategory[c]}
+                color={CATEGORY_INFO[c].color}
+              />
+            ))}
+          </View>
         </Card>
       </Section>
 
@@ -160,15 +163,29 @@ export default function CostScreen() {
               </View>
             </>
           ) : null}
+          <Separator />
+          <View style={styles.formRow}>
+            <Text style={[Type.body, { flex: 1 }]}>Import de l&apos;ajut</Text>
+            <MoneyInput
+              value={cost.aidMonthly}
+              unit="€/mes"
+              accessibilityLabel="Import de l'ajut en euros al mes"
+              onChange={(v) => updateCost((p) => ({ ...p, aidMonthly: v }))}
+            />
+          </View>
         </Card>
       </Section>
 
       {/* Expenses */}
-      <Section
-        title="Despeses"
-        footer="Només es compten les despeses fetes entre la sol·licitud i la resolució (o avui, si encara espereu).">
+      <Section title="Despeses">
         <Card>
-          {cost.expenses.map((e, i) => {
+          <Row
+            icon={{ ios: 'plus', android: 'add', web: 'add' }}
+            iconColor={Colors.green}
+            title="Afegeix una despesa"
+            onPress={openSheet}
+          />
+          {cost.expenses.map((e) => {
             const info = CATEGORY_INFO[e.category];
             const calc = summary.perExpense[e.id];
             const when =
@@ -177,7 +194,7 @@ export default function CostScreen() {
                 : `${RECURRENCE_LABEL[e.recurrence]} des del ${formatShortDate(parseDayKey(e.date))} · ${calc.occurrences} ${calc.occurrences === 1 ? 'cop' : 'cops'}`;
             return (
               <View key={e.id}>
-                {i > 0 ? <Separator inset={57} /> : null}
+                <Separator inset={57} />
                 <Row
                   icon={info.icon}
                   iconColor={info.color}
@@ -201,58 +218,8 @@ export default function CostScreen() {
               </View>
             );
           })}
-          {cost.expenses.length > 0 ? <Separator inset={57} /> : null}
-          <Row
-            icon={{ ios: 'plus', android: 'add', web: 'add' }}
-            iconColor={Colors.green}
-            title="Afegeix una despesa"
-            onPress={openSheet}
-          />
         </Card>
       </Section>
-
-      {/* Informal care */}
-      <Section
-        title="Cura informal"
-        footer={`Hores que la família dedica a cuidar sense cobrar, valorades al preu d'una cuidadora professional (mètode del cost de reemplaçament). Valor per defecte: ${formatNumber(DEFAULT_CARE_HOURLY_RATE, 2)} €/h, el màxim del rang de 7,67–12,71 €/h d'estudis espanyols (preus de 2008). Ajusteu-lo al sou actual.`}>
-        <Card>
-          <View style={styles.formRow}>
-            <IconTile icon={{ ios: 'heart.fill', android: 'favorite', web: 'favorite' }} color={CARE_COLOR} />
-            <Text style={[Type.body, { flex: 1 }]}>Hores per setmana</Text>
-            <Stepper
-              value={cost.careHoursPerWeek}
-              onChange={(v) => updateCost((p) => ({ ...p, careHoursPerWeek: v }))}
-            />
-          </View>
-          <Separator inset={57} />
-          <View style={styles.formRow}>
-            <IconTile icon={{ ios: 'eurosign', android: 'euro', web: 'euro' }} color={Colors.gray} />
-            <Text style={[Type.body, { flex: 1 }]}>Valor per hora</Text>
-            <RateInput value={cost.careHourlyRate} onChange={(v) => updateCost((p) => ({ ...p, careHourlyRate: v }))} />
-          </View>
-        </Card>
-      </Section>
-
-      {/* Breakdown */}
-      {summary.total > 0 ? (
-        <Section title="On van els diners">
-          <Card style={{ padding: Spacing.lg, gap: Spacing.md }}>
-            {categories.map((c) => (
-              <BreakdownRow
-                key={c}
-                label={CATEGORY_INFO[c].label}
-                value={summary.byCategory[c]}
-                max={maxPart}
-                total={summary.total}
-                color={CATEGORY_INFO[c].color}
-              />
-            ))}
-            {summary.careTotal > 0 ? (
-              <BreakdownRow label="Cura informal (valor imputat)" value={summary.careTotal} max={maxPart} total={summary.total} color={CARE_COLOR} />
-            ) : null}
-          </Card>
-        </Section>
-      ) : null}
 
       <PrivacyNote />
       <Button
@@ -276,92 +243,112 @@ export default function CostScreen() {
   );
 }
 
-function LegendValue({ color, label, value }: { color: string; label: string; value: string }) {
+const PIE_SIZE = 160;
+const RING_HOLE = 0.62; // inner radius as a share of the outer one
+const RING_GAP = 3; // px of white between two segments
+const RING_CORNER = 6; // px, slight rounding of each segment's corners
+
+/**
+ * Share of each category in the total spent: a ring chart (grey ring while nothing is spent). Each segment is an annular
+ * sector with a constant gap to the next one and slightly rounded corners: the sector is drawn inset by RING_CORNER and
+ * stroked in its own colour with round joins, which gives corners of that radius.
+ */
+function CategoryPie({ parts, total }: { parts: { key: string; value: number; color: string }[]; total: number }) {
+  const c = PIE_SIZE / 2;
+  const ro = c - RING_CORNER; // outer radius of the inset shape
+  const ri = c * RING_HOLE + RING_CORNER; // inner radius of the inset shape
+  const slices = parts.filter((p) => p.value > 0);
+  const xy = (r: number, a: number) => `${(c + r * Math.cos(a)).toFixed(2)} ${(c + r * Math.sin(a)).toFixed(2)}`;
+  // Angle to leave at each end so the gap is RING_GAP px wide at every radius (parallel edges).
+  const trim = (r: number) => (RING_GAP / 2 + RING_CORNER) / r;
+
+  let angle = -Math.PI / 2; // start at 12 o'clock
+  const segments = slices.map((p) => {
+    const sweep = (p.value / total) * 2 * Math.PI;
+    const mid = angle + sweep / 2;
+    const ends = (r: number) => {
+      const a1 = angle + trim(r);
+      const a2 = angle + sweep - trim(r);
+      return a2 > a1 ? [a1, a2] : [mid, mid]; // too thin: collapse to a line (drawn as a small rounded bar)
+    };
+    const [o1, o2] = ends(ro);
+    const [i1, i2] = ends(ri);
+    angle += sweep;
+    const d =
+      `M ${xy(ro, o1)} A ${ro} ${ro} 0 ${o2 - o1 > Math.PI ? 1 : 0} 1 ${xy(ro, o2)} ` +
+      `L ${xy(ri, i2)} A ${ri} ${ri} 0 ${i2 - i1 > Math.PI ? 1 : 0} 0 ${xy(ri, i1)} Z`;
+    return (
+      <Path key={p.key} d={d} fill={p.color} stroke={p.color} strokeWidth={RING_CORNER * 2} strokeLinejoin="round" />
+    );
+  });
+
+  const width = c * (1 - RING_HOLE);
   return (
-    <View style={{ flex: 1, gap: 2 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
-        <Label>{label}</Label>
-      </View>
-      <Text style={[Type.headline, { fontVariant: ['tabular-nums'] }]}>{value}</Text>
+    <View style={{ alignItems: 'center' }} accessibilityRole="image" accessibilityLabel="Gràfic circular de les despeses per categoria">
+      <Svg width={PIE_SIZE} height={PIE_SIZE}>
+        {total <= 0 || slices.length === 0 ? (
+          <Circle cx={c} cy={c} r={c - width / 2} fill="none" stroke={Colors.fill} strokeWidth={width} />
+        ) : slices.length === 1 ? (
+          <Circle cx={c} cy={c} r={c - width / 2} fill="none" stroke={slices[0].color} strokeWidth={width} />
+        ) : (
+          segments
+        )}
+      </Svg>
     </View>
   );
 }
 
-function WaitBar({ label, days, max, color, bold }: { label: string; days: number; max: number; color: string; bold?: boolean }) {
+function LegendRow({ label, value, color }: { label: string; value: number; color: string }) {
+  const empty = value <= 0;
   return (
-    <View style={{ gap: 5 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Text style={[Type.subheadline, bold && { fontWeight: '600' }]}>{label}</Text>
-        <Text style={[Type.subheadline, { fontWeight: '600', color: bold ? color : Colors.secondaryLabel, fontVariant: ['tabular-nums'] }]}>
-          {days} dies
-        </Text>
-      </View>
-      <Bar value={days} max={max} color={color} height={bold ? 10 : 6} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: empty ? Colors.fill : color }} />
+      <Text style={[Type.subheadline, { flex: 1 }, empty && { color: Colors.secondaryLabel }]}>{label}</Text>
+      <Text style={[Type.subheadline, { fontVariant: ['tabular-nums'] }, empty && { color: Colors.secondaryLabel }]}>
+        {formatEuro(value)}
+      </Text>
     </View>
   );
 }
 
-function BreakdownRow({ label, value, max, total, color }: { label: string; value: number; max: number; total: number; color: string }) {
-  return (
-    <View style={{ gap: 5 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.sm }}>
-        <Text style={[Type.subheadline, { flex: 1 }]}>{label}</Text>
-        <Text style={[Type.subheadline, { fontVariant: ['tabular-nums'] }]}>
-          {formatEuro(value)} <Text style={{ color: Colors.secondaryLabel }}>· {formatNumber((value / total) * 100)} %</Text>
-        </Text>
-      </View>
-      <Bar value={value} max={max} color={color} />
-    </View>
-  );
-}
-
-function Stepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <View style={styles.stepperWrap}>
-      <Text style={[Type.body, styles.stepperValue]}>{value} h</Text>
-      <View style={styles.stepper}>
-        <Pressable
-          onPress={() => onChange(Math.max(0, value - 1))}
-          style={({ pressed }) => [styles.stepperBtn, pressed && { opacity: 0.5 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Menys hores">
-          <SFIcon icon={{ ios: 'minus', android: 'remove', web: 'remove' }} size={15} color={Colors.label} weight="semibold" />
-        </Pressable>
-        <View style={styles.stepperDivider} />
-        <Pressable
-          onPress={() => onChange(Math.min(168, value + 1))}
-          style={({ pressed }) => [styles.stepperBtn, pressed && { opacity: 0.5 }]}
-          accessibilityRole="button"
-          accessibilityLabel="Més hores">
-          <SFIcon icon={{ ios: 'plus', android: 'add', web: 'add' }} size={15} color={Colors.label} weight="semibold" />
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function RateInput({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  const [text, setText] = useState(formatNumber(value, 2));
+function MoneyInput({
+  value,
+  unit,
+  accessibilityLabel,
+  onChange,
+}: {
+  value: number | null;
+  unit: string;
+  accessibilityLabel: string;
+  onChange: (v: number | null) => void;
+}) {
+  const show = (v: number | null) => (v === null ? '' : formatNumber(v, 2));
+  const [text, setText] = useState(show(value));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <TextInput
         value={text}
         onChangeText={setText}
         onBlur={() => {
+          if (text.trim() === '') {
+            onChange(null);
+            return;
+          }
           const v = parseDecimal(text);
           if (Number.isFinite(v) && v >= 0) {
             onChange(Math.round(v * 100) / 100);
             setText(formatNumber(v, 2));
           } else {
-            setText(formatNumber(value, 2));
+            setText(show(value));
           }
         }}
+        placeholder="—"
+        placeholderTextColor={Colors.tertiaryLabel}
         keyboardType="decimal-pad"
-        style={styles.rateInput}
-        accessibilityLabel="Valor per hora en euros"
+        style={styles.moneyInput}
+        accessibilityLabel={accessibilityLabel}
       />
-      <Text style={[Type.body, { color: Colors.secondaryLabel }]}>€/h</Text>
+      <Text style={[Type.body, { color: Colors.secondaryLabel }]}>{unit}</Text>
     </View>
   );
 }
@@ -392,6 +379,8 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.xs, marginBottom: Spacing.xxl - 4 },
+  heroSeparator: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator, marginVertical: Spacing.md },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, alignSelf: 'stretch', paddingVertical: 2 },
   heroEyebrow: { color: Colors.label, fontWeight: '700', letterSpacing: 0.3, textAlign: 'center' },
   heroValue: {
     fontFamily: Fonts.rounded,
@@ -401,25 +390,10 @@ const styles = StyleSheet.create({
     color: Colors.label,
     fontVariant: ['tabular-nums'],
   },
-  split: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', alignSelf: 'stretch', marginTop: Spacing.md, gap: 2 },
-  splitPart: { height: 10 },
-  splitLegend: { flexDirection: 'row', alignSelf: 'stretch', gap: Spacing.lg, marginTop: Spacing.sm },
-  overBox: {
-    flexDirection: 'row',
-    gap: Spacing.sm,
-    alignItems: 'center',
-    backgroundColor: Tints.red,
-    borderRadius: 10,
-    padding: Spacing.md,
-  },
+  waitDays: { fontFamily: Fonts.rounded, fontSize: 34, lineHeight: 40, fontWeight: '700', color: Colors.label, fontVariant: ['tabular-nums'] },
   formRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 8, minHeight: 50 },
   expenseRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  stepperWrap: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  stepperValue: { color: Colors.secondaryLabel, fontVariant: ['tabular-nums'], minWidth: 42, textAlign: 'right' },
-  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(118,118,128,0.12)', borderRadius: 8 },
-  stepperBtn: { width: 46, height: 32, alignItems: 'center', justifyContent: 'center' },
-  stepperDivider: { width: 1, height: 18, backgroundColor: Colors.separator },
-  rateInput: {
+  moneyInput: {
     ...Type.body,
     color: Colors.blue,
     textAlign: 'right',

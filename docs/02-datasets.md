@@ -114,6 +114,7 @@ These are the closest, best first:
 | RADAR-CNS MS (Italy, Spain, Denmark) | Fitbit + smartphone passive data | Consortium only |
 | FITriMS (UCSF) | Year-long Fitbit step counts, 95 PwMS | UCSF platform; ask the authors |
 | Powell et al. 2017 EMA (UK) | Fatigue 6 times a day for 4 days | Not public |
+| BRAINTEASER / iDPP@CLEF 2022–2024 (MS + ALS, Pavia/Turin/Lisbon) | ALS: app + sensor data with ALSFRS-R. MS: EDSS sub-scores at clinic visits + air pollutants, task "predict a relapse" | Challenge data under a data-use agreement. ⚠️ **Zenodo 14030410 is NOT the data**: it holds only the 2024 participants' code, predictions and scores (checked 2026-12-12) |
 
 ### 1.4 Historical weather ❓ (format unknown) + our own sources below
 Organisers promise temperature, humidity, pressure and daylight hours. If their file lacks a variable or a location,
@@ -185,6 +186,7 @@ Open copies live on the Generalitat's Socrata portal `analisi.transparenciacatal
 | MSBase registry | Large international clinical registry (relapses, EDSS) | Collaboration only | No; cite only (Spelman 2014 seasonality) |
 
 ## 4. ALS datasets (for the "scalable to ALS" story)
+- **BRAINTEASER / iDPP@CLEF** (see §1.3, not public): ALS app + sensor data linked to ALSFRS-R. Worth citing for the ALS story; the data needs a data-use agreement.
 
 | Dataset | What's in it | Access |
 |---|---|---|

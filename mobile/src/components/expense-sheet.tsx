@@ -83,7 +83,7 @@ export function ExpenseSheet({
               </Card>
             </Section>
 
-            <Section title="Detall" footer="Per a la cura informal (hores de família), fes servir l'apartat «Cura informal» de la pantalla.">
+            <Section title="Detall">
               <Card>
                 <View style={styles.field}>
                   <Text style={[Type.body, styles.fieldLabel]}>Concepte</Text>
