@@ -29,9 +29,10 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 
 "Respon amb la veu" asks the same four 0–10 questions out loud, then the form's relapse-symptoms yes/no, and finally reads back
 what it noted ("He apuntat: fatiga 7, estrès 5, son 3 i activitat 4, sense símptomes nous. És correcte?"). The answers **fill the
-form** (sliders and Sí/No), and a spoken "sí" submits through the same `submitCheckIn()` (one per day; saved with
+form** (sliders and Sí/No) and are said back ("Has dit 7."). A spoken "sí" submits through the same `submitCheckIn()` (one per day; saved with
 `source: 'voice'`). A "sí" to the relapse question says "Podria ser un brot" with the same advice as the relapse alert. After three
-failed tries a question falls back to the form. Owner: Sami. Design and
+failed tries a question falls back to the form. A "no" to the read-back goes through the answers one by one ("Fatiga, 7. És
+correcte?"; "no" asks again, "no, un 5" changes it). Owner: Sami. Design and
 privacy notes: [`../docs/09-voice-capture.md`](../docs/09-voice-capture.md) §9.
 
 | File | What it does |
@@ -49,6 +50,25 @@ Where it works:
 - **On-device recognition** is used when the phone has the Catalan model installed. The questions are spoken only if a Catalan voice
   is installed; otherwise they're shown on screen.
 - **Nothing is recorded or stored except the four numbers.**
+
+**Mode veu (whole app by voice).** "Inicia el mode veu" on Avui (or saying "Mode veu", below) starts a conversation: on each
+tab it says what the screen is for, its main data and numbered options (Avui: do/hear the check-in, safety; Demà: why, range and
+confidence, the week, tomorrow's weather; Historial: factors, high-fatigue days, possible relapses, demo patient; Cost: where the money
+goes, the aid, last expenses). Say a tab name, an option name or number, "què hi ha", "ajuda", "repeteix" or "surt". A floating bar
+shows what it says and hears, with "Surt". Texts come from the same functions the screens use (`src/lib/voice/screens.ts`), the
+commands are parsed in `commands.ts` (tested by `npm run test:voice`), the loop is `session.ts`.
+
+**"Mode veu" by voice (opt-in).** The "Veu" section on Avui has a switch, **off by default**: while the app is open and in front,
+the phone listens only for the phrase **"Mode veu"** with [Vosk](https://alphacephei.com/vosk/) (offline Catalan model, grammar
+`["mode veu", "[unk]"]`, no audio leaves the phone). Hearing it starts Mode veu. It pauses while the check-in talks, in the background and before consent. Files: `src/lib/voice/wake.ts` (`wake.web.ts`
+is a stub), `src/lib/voice/voice-mode.tsx` (provider in `_layout.tsx`), `src/components/voice-mode-setting.tsx`.
+- The model (`vosk-model-small-ca-0.4`, 43 MB zip, 91 MB unpacked) is **not in git**: `npm run vosk-model` downloads it to
+  `assets/model-ca`, and EAS runs the same script before installing (`eas-build-pre-install`). The `react-native-vosk` plugin
+  in `app.json` bundles it.
+- **First launch:** before the consent screen, a first "Mode veu" screen (`src/components/voice-mode-intro.tsx` with `voice-mode-choice.tsx`); the consent screen follows. When reopened from Avui, the consent screen shows the same card to change it. The app asks aloud
+  "Vols activar el mode veu?" and listens for "sí"/"no" **with Vosk, offline** (consent isn't given yet, so no audio may leave
+  the phone); the "Sí, activa-ho" / "No, ara no" buttons work too and stop the listening. Not answering leaves it off.
+- Needs a new development build after this change (`npx eas-cli build -p android --profile development`).
 
 ## The model
 

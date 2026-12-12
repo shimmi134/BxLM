@@ -8,16 +8,33 @@ export type CheckInValues = Record<CheckInField, number>;
 
 export const VOICE_LANG = 'ca-ES';
 
-export const VOICE_QUESTIONS: { field: CheckInField; name: string; prompt: string }[] = [
-  { field: 'fatigue', name: 'fatiga', prompt: 'Fatiga. Del 0 al 10, com de cansat o cansada et sents avui?' },
-  { field: 'stress', name: 'estrès', prompt: "Estrès. Del 0 al 10, quin nivell d'estrès has tingut avui?" },
+/** `prompt` is the first question; `again` asks for a new value after the person said the old one was wrong. */
+export const VOICE_QUESTIONS: { field: CheckInField; name: string; prompt: string; again: string }[] = [
+  {
+    field: 'fatigue',
+    name: 'fatiga',
+    prompt: 'Fatiga. Del 0 al 10, com de cansat o cansada et sents avui?',
+    again: 'Digues la fatiga, del 0 al 10.',
+  },
+  {
+    field: 'stress',
+    name: 'estrès',
+    prompt: "Estrès. Del 0 al 10, quin nivell d'estrès has tingut avui?",
+    again: "Digues l'estrès, del 0 al 10.",
+  },
   // Same direction as the slider: 0 = very badly, 10 = very well.
   {
     field: 'sleep',
     name: 'son',
     prompt: 'Son. Del 0 al 10, com has dormit aquesta nit? El 0 és molt malament i el 10, molt bé.',
+    again: 'Digues el son, del 0 al 10. El 0 és molt malament i el 10, molt bé.',
   },
-  { field: 'activity', name: 'activitat', prompt: 'Activitat física. Del 0 al 10, quanta activitat física has fet avui?' },
+  {
+    field: 'activity',
+    name: 'activitat',
+    prompt: 'Activitat física. Del 0 al 10, quanta activitat física has fet avui?',
+    again: "Digues l'activitat física, del 0 al 10.",
+  },
 ];
 
 export const SAY = {
@@ -32,6 +49,9 @@ export const SAY = {
     'Si és urgent, truca al 112.',
   sending: "Perfecte. Envio el registre d'avui.",
   correctByHand: "D'acord. Corregeix-ho amb les barres i envia el registre.",
+  oneByOne: "D'acord, ho repassem una per una. Digues sí si està bé, o no per canviar-ho.",
+  retryCheck: 'Digues sí si està bé, o no per canviar-ho.',
+  keepOld: "No t'he entès. Deixo el valor d'abans; el pots canviar amb la barra.",
 } as const;
 
 export function readBack(values: CheckInValues, relapse: boolean): string {
@@ -39,6 +59,24 @@ export function readBack(values: CheckInValues, relapse: boolean): string {
     `He apuntat: fatiga ${values.fatigue}, estrès ${values.stress}, son ${values.sleep} ` +
     `i activitat ${values.activity}, ${relapse ? 'amb' : 'sense'} símptomes nous. És correcte?`
   );
+}
+
+/** Says back what was understood, so the person knows it was heard right. */
+export function echoScore(value: number): string {
+  return `Has dit ${value}.`;
+}
+
+export function echoYesNo(yes: boolean): string {
+  return yes ? 'Has dit que sí.' : 'Has dit que no.';
+}
+
+/** One-item check after a "no" to the read-back. */
+export function checkScore(name: string, value: number): string {
+  return `${name[0].toUpperCase()}${name.slice(1)}, ${value}. És correcte?`;
+}
+
+export function checkRelapse(relapse: boolean): string {
+  return `${relapse ? 'Amb' : 'Sense'} símptomes nous. És correcte?`;
 }
 
 /** `relapse`: whether the relapse-symptoms answer is also missing. */

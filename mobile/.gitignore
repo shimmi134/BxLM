@@ -41,3 +41,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Vosk Catalan model (43 MB), downloaded by `npm run vosk-model` and on EAS by the eas-build-pre-install hook
+assets/model-ca/
+.vosk-download/

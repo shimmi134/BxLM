@@ -11,6 +11,7 @@ import { ConsentSheet } from '@/components/consent-sheet';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { RelapseAlert, SafetyCard } from '@/components/safety-card';
 import { VoiceCheckIn } from '@/components/voice-check-in';
+import { VoiceModeSetting } from '@/components/voice-mode-setting';
 import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
@@ -84,6 +85,7 @@ export default function TodayScreen() {
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
       <SafetyCard />
+      <VoiceModeSetting />
       <Section title="Privacitat">
         <Card>
           <Row

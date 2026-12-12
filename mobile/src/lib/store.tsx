@@ -50,7 +50,7 @@ const WEATHER_KEY = 'bxlm.weather.v1';
 const DEMO_KEY = 'bxlm.demo.v1';
 const CONSENT_KEY = 'bxlm.consent.v1';
 
-type AppData = {
+export type AppData = {
   ready: boolean;
   /** Today's local day key; refreshes at midnight and when the app comes back to the foreground. */
   today: string;

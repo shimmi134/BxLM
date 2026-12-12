@@ -1,11 +1,14 @@
 import { DefaultTheme, ThemeProvider, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import AppTabs from '@/components/app-tabs';
 import { ConsentSheet } from '@/components/consent-sheet';
+import { VoiceModeBar } from '@/components/voice-mode-bar';
+import { VoiceModeIntro } from '@/components/voice-mode-intro';
 import { Colors } from '@/constants/theme';
 import { AppDataProvider, useAppData } from '@/lib/store';
+import { useVoiceMode, VoiceModeProvider } from '@/lib/voice/voice-mode';
 
 const theme = {
   ...DefaultTheme,
@@ -17,18 +20,27 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <AppDataProvider>
         <StatusBar style="dark" />
-        <AppTabs />
-        <StartScreen />
-        <ConsentGate />
+        <VoiceModeProvider>
+          <AppTabs />
+          <VoiceModeBar />
+          <StartScreen />
+          <ConsentGate />
+        </VoiceModeProvider>
       </AppDataProvider>
     </ThemeProvider>
   );
 }
 
-/** First launch: the consent screen covers the app until the person accepts (nothing is asked or sent before). */
+/**
+ * First launch: first "Mode veu?" (asked aloud, where the phone can listen for it), then the consent screen, which covers
+ * the app until the person accepts (nothing is asked or sent before).
+ */
 function ConsentGate() {
   const { ready, consent, saveConsent } = useAppData();
-  if (!ready || consent) return null;
+  const { wakeAvailable, wakeChecked } = useVoiceMode();
+  const [voiceAsked, setVoiceAsked] = useState(false);
+  if (!ready || consent || !wakeChecked) return null;
+  if (wakeAvailable && !voiceAsked) return <VoiceModeIntro onDone={() => setVoiceAsked(true)} />;
   return <ConsentSheet visible initial={null} onSave={saveConsent} />;
 }
 

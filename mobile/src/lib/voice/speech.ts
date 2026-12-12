@@ -100,17 +100,34 @@ async function voiceFor(lang: string): Promise<Speech.Voice | null> {
   return found;
 }
 
+/** Pauses the voice leaves, so long texts are easier to follow (people with MS fatigue or cognitive slowing). */
+const SENTENCE_PAUSE_MS = 450;
+const COMMA_PAUSE_MS = 200;
+/** Slower than the default (1.0). */
+const RATE = 0.9;
+
+/** Bumped by `stopVoice`, so a text being spoken piece by piece stops at the next piece. */
+let speakGeneration = 0;
+
 /**
- * Speaks `text` and resolves when it has finished. If there is no voice for the language, it resolves after a short pause
- * (the text is on screen) rather than reading Catalan with a foreign voice.
+ * Splits a text into sentences, and each sentence into the parts between commas. "8,0" is not split (no space after the
+ * comma).
  */
-export async function say(text: string, lang: string): Promise<void> {
-  const voice = await voiceFor(lang);
-  if (!voice) {
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    return;
-  }
-  await new Promise<void>((resolve) => {
+export function speechChunks(text: string): string[][] {
+  return text
+    .replace(/([.!?:])\s+/g, '$1\n')
+    .split('\n')
+    .map((sentence) =>
+      sentence
+        .split(/,\s+/)
+        .map((part) => part.trim())
+        .filter(Boolean),
+    )
+    .filter((parts) => parts.length > 0);
+}
+
+function speakOne(text: string, lang: string, voice: Speech.Voice): Promise<void> {
+  return new Promise<void>((resolve) => {
     let settled = false;
     const done = () => {
       if (settled) return;
@@ -119,9 +136,33 @@ export async function say(text: string, lang: string): Promise<void> {
       resolve();
     };
     // Safety net in case no callback arrives (seen on some browsers).
-    const fallback = setTimeout(done, 2000 + text.length * 120);
-    Speech.speak(text, { language: lang, voice: voice.identifier, rate: 0.95, onDone: done, onStopped: done, onError: done });
+    const fallback = setTimeout(done, 2000 + text.length * 130);
+    Speech.speak(text, { language: lang, voice: voice.identifier, rate: RATE, onDone: done, onStopped: done, onError: done });
   });
+}
+
+/**
+ * Speaks `text` and resolves when it has finished, with a pause after each sentence and a shorter one at each comma.
+ * If there is no voice for the language, it resolves after a short pause (the text is on screen) rather than reading
+ * Catalan with a foreign voice.
+ */
+export async function say(text: string, lang: string): Promise<void> {
+  const generation = ++speakGeneration;
+  const voice = await voiceFor(lang);
+  if (!voice) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return;
+  }
+  const sentences = speechChunks(text);
+  for (let i = 0; i < sentences.length; i++) {
+    const parts = sentences[i];
+    for (let j = 0; j < parts.length; j++) {
+      if (generation !== speakGeneration) return;
+      await speakOne(parts[j], lang, voice);
+      const last = i === sentences.length - 1 && j === parts.length - 1;
+      if (!last) await new Promise((resolve) => setTimeout(resolve, j === parts.length - 1 ? SENTENCE_PAUSE_MS : COMMA_PAUSE_MS));
+    }
+  }
 }
 
 /* ---------------------------- Speech-to-text ---------------------------- */
@@ -199,6 +240,7 @@ export async function listenOnce({
 
 /** Stops any speech and any listening right away. */
 export function stopVoice(): void {
+  speakGeneration++;
   Speech.stop().catch(() => {});
   loadRecognition()
     .then((rec) => rec?.abort())

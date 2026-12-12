@@ -12,6 +12,7 @@ import type { Icon } from '@/data/factors';
 import { VOICE_LANG, type CheckInField, type CheckInValues } from '@/lib/voice/dialogue';
 import { getVoiceSupport, type VoiceSupport } from '@/lib/voice/speech';
 import { useVoiceCheckIn } from '@/lib/voice/use-voice-check-in';
+import { useVoiceMode } from '@/lib/voice/voice-mode';
 
 const MIC: Icon = { ios: 'mic.fill', android: 'mic', web: 'mic' };
 const SPEAKER: Icon = { ios: 'speaker.wave.2.fill', android: 'volume_up', web: 'volume_up' };
@@ -41,9 +42,23 @@ export function VoiceCheckIn({
     };
   }, []);
 
+  // "Mode veu" heard (voice-mode.tsx): start the dialogue. While it runs, listening for the phrase pauses.
+  const { pendingStart, clearPendingStart, setVoiceBusy } = useVoiceMode();
+  const { start } = voice;
+  useEffect(() => {
+    if (pendingStart && support?.recognition) {
+      clearPendingStart();
+      start();
+    }
+  }, [pendingStart, support, clearPendingStart, start]);
+  const running = voice.status === 'running';
+  useEffect(() => {
+    setVoiceBusy(running);
+    return () => setVoiceBusy(false);
+  }, [running, setVoiceBusy]);
+
   if (!support?.recognition) return null;
 
-  const running = voice.status === 'running';
   const listening = voice.phase === 'listening';
 
   return (

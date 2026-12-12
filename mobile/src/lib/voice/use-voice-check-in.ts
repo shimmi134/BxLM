@@ -1,11 +1,15 @@
 /**
  * Runs the spoken check-in: asks the four 0–10 questions, the relapse-symptoms yes/no and a read-back.
  * Recognised values go straight into the sliders (`onValue`), so the person can see and fix them; nothing is submitted
- * without a spoken "sí" to the read-back. Audio and transcripts are never stored.
+ * without a spoken "sí" to the read-back; after a "no" it goes through the answers one by one. Audio and transcripts are never stored.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  checkRelapse,
+  checkScore,
+  echoScore,
+  echoYesNo,
   missingMessage,
   readBack,
   SAY,
@@ -14,7 +18,7 @@ import {
   type CheckInField,
   type CheckInValues,
 } from '@/lib/voice/dialogue';
-import { CONTEXTUAL_STRINGS, firstParsed, parseScore, parseYesNo } from '@/lib/voice/parse';
+import { CONTEXTUAL_STRINGS, firstParsed, parseScore, parseScoreCheck, parseYesNo } from '@/lib/voice/parse';
 import { listenOnce, requestVoicePermission, say, stopVoice, type ListenErrorCode } from '@/lib/voice/speech';
 
 export type VoiceStatus = 'idle' | 'running' | 'finished';
@@ -29,7 +33,7 @@ type Handlers = {
 };
 
 /** Errors that end the dialogue (asking again would not help). */
-const FATAL_MESSAGES: Partial<Record<ListenErrorCode, string>> = {
+export const FATAL_MESSAGES: Partial<Record<ListenErrorCode, string>> = {
   'not-allowed': 'Cal permís per fer servir el micròfon i el reconeixement de veu.',
   'service-not-allowed': 'El reconeixement de veu no està disponible en aquest dispositiu.',
   'language-not-supported': 'El reconeixement de veu en català no està disponible en aquest dispositiu.',
@@ -42,6 +46,8 @@ const FATAL_MESSAGES: Partial<Record<ListenErrorCode, string>> = {
 class Stopped extends Error {}
 
 const MAX_TRIES = 3; // first try + 2 retries, then fall back to the slider
+/** How many times the person can say "no" to the read-back and review the answers before finishing by hand. */
+const MAX_REVIEW_ROUNDS = 2;
 
 export function useVoiceCheckIn(handlers: Handlers) {
   const [status, setStatus] = useState<VoiceStatus>('idle');
@@ -115,24 +121,42 @@ export function useVoiceCheckIn(handlers: Handlers) {
       if (!(await requestVoicePermission())) throw new Error(FATAL_MESSAGES['not-allowed']);
       check();
 
+      /** Asks one 0–10 question, says back what it understood and fills the slider. Null if not understood. */
+      const askScore = async (field: CheckInField, text: string): Promise<number | null> => {
+        const value = await ask(text, SAY.retryScore, parseScore);
+        if (value === null) return null;
+        latest.current.onValue(field, value);
+        await speak(echoScore(value));
+        return value;
+      };
+
+      /** Asks the relapse-symptoms yes/no, says back the answer and sets the form's Sí/No. */
+      const askRelapse = async (): Promise<boolean | null> => {
+        const answer = await ask(SAY.relapse, SAY.retryYesNo, parseYesNo);
+        if (answer === null) return null;
+        const yes = answer === 'yes';
+        latest.current.onRelapse(yes);
+        await speak(echoYesNo(yes));
+        if (yes) {
+          setAlert(true);
+          await speak(SAY.relapseAlert);
+        } else {
+          setAlert(false);
+        }
+        return yes;
+      };
+
       const collected: Partial<CheckInValues> = {};
       for (const q of VOICE_QUESTIONS) {
-        const value = await ask(q.prompt, SAY.retryScore, parseScore);
+        const value = await askScore(q.field, q.prompt);
         if (value === null) {
           await speak(SAY.skipScore);
           continue;
         }
         collected[q.field] = value;
-        latest.current.onValue(q.field, value);
       }
 
-      const answer = await ask(SAY.relapse, SAY.retryYesNo, parseYesNo);
-      const relapse = answer === null ? null : answer === 'yes';
-      if (relapse !== null) latest.current.onRelapse(relapse);
-      if (relapse) {
-        setAlert(true);
-        await speak(SAY.relapseAlert);
-      }
+      let relapse = await askRelapse();
 
       const missing = VOICE_QUESTIONS.map((q) => q.field).filter((f) => collected[f] === undefined);
       if (missing.length > 0 || relapse === null) {
@@ -143,15 +167,38 @@ export function useVoiceCheckIn(handlers: Handlers) {
       }
 
       const values = collected as CheckInValues;
-      const confirmed = await ask(readBack(values, relapse), SAY.retryYesNo, parseYesNo);
-      if (confirmed === 'yes') {
-        // Speak before submitting: submitting swaps the form for the "done" view, which stops the voice.
-        setMessage(SAY.sending);
-        await speak(SAY.sending);
-        await latest.current.onSubmit(values, relapse);
-      } else {
-        setMessage(SAY.correctByHand);
-        await speak(SAY.correctByHand);
+      for (let round = 0; ; round++) {
+        const confirmed = await ask(readBack(values, relapse), SAY.retryYesNo, parseYesNo);
+        if (confirmed === 'yes') {
+          // Speak before submitting: submitting swaps the form for the "done" view, which stops the voice.
+          setMessage(SAY.sending);
+          await speak(SAY.sending);
+          await latest.current.onSubmit(values, relapse);
+          return;
+        }
+        if (confirmed === null || round >= MAX_REVIEW_ROUNDS) {
+          setMessage(SAY.correctByHand);
+          await speak(SAY.correctByHand);
+          return;
+        }
+
+        // "No": go through the answers one by one; each can be kept or said again.
+        await speak(SAY.oneByOne);
+        for (const q of VOICE_QUESTIONS) {
+          const answer = await ask(checkScore(q.name, values[q.field]), SAY.retryCheck, parseScoreCheck);
+          if (answer === null || answer.keep) continue;
+          let value = answer.value;
+          if (value === null) {
+            value = await askScore(q.field, q.again);
+          } else {
+            latest.current.onValue(q.field, value);
+            await speak(echoScore(value));
+          }
+          if (value === null) await speak(SAY.keepOld);
+          else values[q.field] = value;
+        }
+        const relapseOk = await ask(checkRelapse(relapse), SAY.retryYesNo, parseYesNo);
+        if (relapseOk === 'no') relapse = (await askRelapse()) ?? relapse;
       }
     } catch (error) {
       if (error instanceof Stopped) return;

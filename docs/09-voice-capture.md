@@ -143,7 +143,10 @@ If the watch records speech (Garmin mic), it sends audio or text to the phone, a
 3. **Guided dialogue:** `src/lib/voice/dialogue.ts`. A small state machine:
    - **ask** fatigue → stress → sleep (0 = very badly, 10 = very well, same as the slider) → activity;
    - then the form's **relapse-symptoms question** ("Tens algun símptoma nou, o que ha empitjorat i et dura més de 24 hores?");
-   - then **read-back** ("He apuntat: fatiga 7, estrès 5, son 3 i activitat 4, sense símptomes nous. És correcte?") → **sí** = submit, **no** = correct by voice or touch.
+   - after each answer it **says back what it understood** ("Has dit 7.", "Has dit que no.") and fills the form;
+   - then **read-back** ("He apuntat: fatiga 7, estrès 5, son 3 i activitat 4, sense símptomes nous. És correcte?");
+     **sí** = submit; **no** = it goes through the answers **one by one** ("Fatiga, 7. És correcte?"): "sí" keeps it, "no"
+     asks for the new value, "no, un 5" changes it at once. Then it reads everything back again (at most 2 review rounds, then the form).
    - Up to 2 retries per question (3 tries), then "fes-ho amb la barra" (fall back to the slider). Never blocks.
 4. **UI:** `src/components/voice-check-in.tsx`. A big **"Respon amb la veu"** button at the top of `CheckInForm`, with the current question, a live transcript
    (interim results) and the recognised value.
@@ -179,6 +182,88 @@ If the watch records speech (Garmin mic), it sends audio or text to the phone, a
 - Catalan on-device availability is unknown until phase 0.
 - Dysarthria lowers accuracy (§5). Short answers, read-back and the slider fallback cover it.
 - iPhone silent mode mutes text-to-speech, so always show the text too.
+
+## 10. Plan: "Mode veu", the whole app by voice (proposal 2026-12-12, owner Sami)
+
+**Status (2026-12-12, built):** Mode veu works on all four tabs. Start it with the "Inicia el mode veu" button (Avui) or, opt-in,
+by saying "Mode veu" (Vosk, offline; also offered aloud on first launch). It says the screen's purpose and main data, lists numbered
+options, and understands tab names, option names or numbers, "què hi ha", "ajuda", "repeteix", "surt". "Fer el registre" hands over to
+the spoken check-in and Mode veu carries on afterwards. Code: `mobile/src/lib/voice/{commands,screens,session,voice-mode}.ts(x)`,
+`components/voice-mode-bar.tsx`. Not built: spoken expenses, PDF export by voice (stays touch-only), changing the Historial period.
+
+**Goal.** Today the voice only covers the check-in and starts with a tap. In "Mode veu" the person says **"Mode veu"** and then uses the whole app
+without touching it: the app **describes what is on the screen**, **lists what they can do**, **understands spoken answers** and **changes tabs**.
+On every tab it asks what they want to hear and offers the options. This is for people with fatigue, tremor, weak hands, low vision and,
+later, ALS (R1, effortless capture; scalable to ALS).
+
+### How it would work, as a conversation
+```
+Person: "Mode veu"
+App:    "Mode veu activat. Ets a Avui. Encara no has fet el registre d'avui. Vols fer-lo ara? Pots dir: sí, Demà, Historial, Cost o ajuda."
+Person: "Demà"
+App:    "Demà. Previsió: més fatiga del normal, risc de pseudobrot moderat. Què vols saber? 1, per què. 2, l'interval i la confiança.
+         3, la setmana. O digues un altre apartat."
+Person: "Per què" / "u"
+App:    "El que més hi pesa: la calor, 29 graus, efecte moderat. Després, has dormit pitjor del normal ... Vols més detalls?"
+Person: "Surt del mode veu"
+App:    "Mode veu desactivat. Digues 'Mode veu' quan em necessitis."
+```
+
+### Starting it with "Mode veu" (the hard part)
+Speech recognition for the check-in listens **once** after a question. "Mode veu" needs the app to **keep listening** for one phrase.
+
+| Option | How | Pros | Cons |
+|---|---|---|---|
+| **A. Button + open in voice mode** (first) | A "Mode veu" button on every tab (top bar) plus a setting "Obre l'app en mode veu", and a link `elmeudia://mode-veu` | Simple, works today, no extra mic use | Still one tap (or one assistant command) to start |
+| **B. Listen for the phrase while the app is open** (second) | **Vosk** with the Catalan model (`vosk-model-small-ca-0.4`, ~42 MB) and a **grammar limited to "mode veu"**, running on the phone only | Offline: no audio leaves the phone; Catalan; cheap with a 2-word grammar | Native module (dev build); app must be open (OS limits); battery to measure; react-native-vosk on SDK 58 to check ⚠️ |
+| B'. Same with `expo-speech-recognition` in a loop | Restart recognition every time it ends, look for "mode veu" | No new library | Android beeps on each restart, audio may go to Google unless on-device, heavy on battery. **Not recommended** |
+| C. From outside the app | Android App Actions / Gemini ("obre El meu dia") and iOS Siri Shortcuts with the phrase "Mode veu", both opening the `mode-veu` link | Works from the lock screen | Platform work; Catalan support of assistants unclear ⚠️ |
+| Commercial wake word | Picovoice Porcupine custom keyword | Robust | Needs an account and key; Catalan not offered, would use the Spanish model ⚠️ |
+
+Plan: **A for the demo**, then **B** as an opt-in setting ("Escolta 'Mode veu' mentre l'app està oberta"), off by default, with a visible mic
+indicator. Never listen in the background. **C** is a stretch.
+
+### Architecture (one controller, screens only describe themselves)
+1. **`VoiceModeProvider`** in `src/app/_layout.tsx`, around the tabs. It owns the only microphone session and runs the loop
+   *speak → listen → understand → act*. The check-in dialogue becomes one sub-dialogue it can run (same code as today).
+2. **Each screen registers what it shows**, with one hook call: `useVoiceScreen({ id, describe, options })`.
+   - `describe()` returns short text built from **the same data the screen draws** (forecast, report, cost summary), so voice and screen never disagree.
+   - `options` is a list of `{ label, phrases, run }`, numbered when read ("1, per què").
+   - Text-building functions live in `src/lib/voice/screens/*.ts`, pure and testable like the parser.
+3. **Command parser** (`src/lib/voice/commands.ts`, pure, tested with `npm run test:voice`). Global commands, usable everywhere:
+   - tabs: "Avui", "Demà", "Historial", "Cost" (also "registre", "previsió", "despeses"); navigate with `router.navigate()`, as the tab bar does;
+   - "què hi ha" / "llegeix" (describe again), "opcions" / "ajuda", "repeteix", "més a poc a poc", "enrere", "surt del mode veu" / "atura";
+   - **numbers** pick an option ("u", "dos"), because a short number is easier with dysarthria than a phrase (§5).
+4. **What each tab says** (short first, details only when asked):
+
+| Tab | First thing it says | Options |
+|---|---|---|
+| **Avui** | Check-in done or not; if a relapse was reported today, the relapse alert **first** | Do the check-in (today's dialogue), hear today's record, safety advice |
+| **Demà** | The label ("Més fatiga del normal"), the pseudo-relapse risk; or why there is no forecast | Why (top 3 reasons, then "més"), interval and confidence, this week, tomorrow's temperature and place |
+| **Historial** | Period and its key numbers | Change period ("l'últim mes"), how each factor affects you, high-fatigue days (last 3, then more), possible relapses, export the PDF |
+| **Cost** | Out of pocket so far, days waited | Where the money goes (top 3 categories), application status, **add an expense** ("45 euros de fisio" → read back → "sí") |
+
+5. **UI while active:** a bar above the tab bar shows "Mode veu", what was heard, and an "Atura" button; the element being read is highlighted.
+
+### Rules
+- **Safety first:** a relapse alert is always read before anything else, with the same words as `RelapseAlert`. Never diagnose (scope rule).
+- **No risky actions by voice:** deleting data, changing consent and sharing the PDF either stay touch-only or need a read-back and a spoken "sí".
+- **Short turns:** at most 3–4 options per turn; "ajuda" lists all. After 2 silent turns: "Segueixo aquí" and back to waiting for "Mode veu".
+- **Privacy:** same as §6. Phrase spotting (B) runs on the phone only. No audio or transcripts stored.
+- **Not a screen reader:** TalkBack/VoiceOver already read the screen element by element. Mode veu is a *conversation* (summaries + choices),
+  and every control keeps its accessibility label so both work.
+
+### Steps
+1. Commands parser + tests; `VoiceModeProvider` with the button (option A) and tab changes. (~half a day)
+2. Demà and Avui descriptions and options (the demo story). (~half a day)
+3. Historial and Cost, including the spoken expense. (~1 day)
+4. Option B (Vosk phrase spotting) behind a setting; measure battery and false starts. (~1 day ⚠️ depends on the SDK 58 check)
+5. Option C if time is left.
+
+**Touches teammates' files:** one `useVoiceScreen(...)` line in each screen (Miquel's) and the provider in `_layout.tsx`. Ask Miquel before step 1.
+
+**Open questions:** does Vosk spot "mode veu" reliably with dysarthric speech and background TV? Is a Catalan voice available on most phones
+(otherwise the read-out needs a fallback)? Do the mentors want the PDF shareable by voice?
 
 ## Sources
 - Expo Speech (SDK 58): <https://docs.expo.dev/versions/v58.0.0/sdk/speech/> · expo-speech-recognition: <https://github.com/jamsch/expo-speech-recognition> · npm: <https://www.npmjs.com/package/expo-speech-recognition> · react-native-vosk: <https://github.com/riderodd/react-native-vosk> · ona: <https://github.com/assistent-cat/ona>

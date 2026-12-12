@@ -2,12 +2,15 @@
  * Privacy and consent (non-negotiable of the challenge: explicit, granular consent; GDPR Art. 9, health data).
  * Shown full screen on first launch, before anything is asked or sent (the weather waits for it), and again from
  * "Avui" so every choice can be changed later. Personal use is required; the other uses are separate opt-ins.
- * In this prototype nothing is shared: the choices are only saved on the device.
+ * In this prototype nothing is shared: the choices are only saved on the device. When reopened it also lets the person change
+ * "Mode veu" (asked on its own screen before this one on first launch); that choice is saved with the voice setting, not in
+ * `Consent`.
  */
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, Section, Separator, SFIcon } from '@/components/ui';
+import { VoiceModeChoice } from '@/components/voice-mode-choice';
 import { Colors, Ink, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import type { Consent } from '@/lib/store';
@@ -113,6 +116,9 @@ export function ConsentSheet({
                 </View>
               ))}
             </Card>
+
+            {/* On first launch Mode veu is asked on its own screen before this one (voice-mode-intro.tsx). */}
+            {!first ? <VoiceModeChoice first={false} /> : null}
 
             <Section
               title="Què vols compartir?"
