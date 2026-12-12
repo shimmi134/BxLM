@@ -5,6 +5,7 @@
 import { inkOf, withAlpha } from '@/constants/palette';
 import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
 import { formatFullDate, formatShortDate } from '@/lib/dates';
+import { CONFIDENCE_DAYS } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { RECOVERY_NORMAL_RUN, RELAPSE_RECOVERY_DAYS } from '@/lib/risk-model';
 import { trendGeometry } from '@/lib/trend';
@@ -38,6 +39,24 @@ function summarySentence(report: TriggersReport): string {
     text += ` Encara no és clar l'efecte d'aquests factors: ${unclear.map((f) => esc(f.name.toLowerCase())).join(', ')}.`;
   }
   return text;
+}
+
+/** How far the personal model can be trusted, with the same levels (and day thresholds) as the forecast screen. */
+function confidenceBlock(report: TriggersReport): string {
+  const days = report.daysLearnt;
+  const level = days < CONFIDENCE_DAYS.medium ? 'baixa' : days < CONFIDENCE_DAYS.high ? 'mitjana' : 'alta';
+  const color = level === 'baixa' ? '#D70015' : level === 'mitjana' ? '#8A5A00' : '#248A3D';
+  const learnt = `Ha après de <b>${days} ${days === 1 ? 'dia' : 'dies'}</b> d'aquest pacient (dies amb registre que tenen també el del dia anterior, de tot l'historial i no només d'aquest període, sense brots ni recuperacions).`;
+  const meaning =
+    level === 'baixa'
+      ? `Amb menys de ${CONFIDENCE_DAYS.medium} dies, els efectes encara pesen més els de l'estudi de partida que els d'aquest pacient. Passarà a mitjana amb ${CONFIDENCE_DAYS.medium} dies.`
+      : level === 'mitjana'
+        ? `Els efectes ja s'han començat a ajustar a aquest pacient, però encara poden canviar. Passarà a alta amb ${CONFIDENCE_DAYS.high} dies.`
+        : `Amb ${CONFIDENCE_DAYS.high} dies o més, els efectes s'han ajustat a aquest pacient i són més estables.`;
+  return `<div class="conf">
+      <div class="conf-title">Confiança del model: <b style="color:${color}">${level}</b></div>
+      <div>${learnt} ${meaning} En qualsevol cas, els factors observats pocs dies (columna «Dies amb el factor») són menys fiables.</div>
+    </div>`;
 }
 
 function timelineSvg(report: TriggersReport): string {
@@ -117,10 +136,16 @@ function trendCard(f: TriggerFactor, report: TriggersReport): string {
         `<text x="${W}" y="${(t.y + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="#8E8E93">${formatSigned(t.value, g.decimals)}</text>`,
     )
     .join('');
+  const mean = f.trend.length ? f.trend.reduce((s, v) => s + v, 0) / f.trend.length : null;
+  const meanLine =
+    mean === null
+      ? ''
+      : `<line x1="1" x2="${W - AXIS}" y1="${g.yOf(mean).toFixed(1)}" y2="${g.yOf(mean).toFixed(1)}" stroke="${f.color}" stroke-width="1" stroke-dasharray="4 3"/>`;
   return `<div class="trend">
-    <div class="trend-head"><span class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</span><b style="color:${ink}">${formatSigned(f.effect)}</b></div>
+    <div class="trend-head"><span class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</span><span><span class="muted small">mitjana ${mean === null ? '—' : formatSigned(mean)} · ara</span> <b style="color:${ink}">${formatSigned(f.effect)}</b></span></div>
     <svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
       ${ticks}
+      ${meanLine}
       <path d="${g.path}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="${g.end.x.toFixed(1)}" cy="${g.end.y.toFixed(1)}" r="2.4" fill="${ink}"/>
     </svg>
@@ -154,8 +179,6 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
 export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Date = new Date()): string {
   const n = report.episodes.length;
   const sorted = [...report.factors].sort((a, b) => b.effect - a.effect);
-  // Only a factor whose effect is clearly above zero counts as "the factor with most effect".
-  const top = sorted.find((f) => f.effect > 0 && f.low > 0);
 
   const factorRows = sorted
     .map((f) => {
@@ -192,8 +215,11 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   .meta b { color: #1C1C1E; }
   .proto { display: inline-block; background: #FFF4CC; color: #8A5A00; font-weight: 700; font-size: 8.5px; letter-spacing: 0.5px;
            padding: 2px 7px; border-radius: 99px; margin-top: 6px; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
-  .kpi { background: #F2F2F7; border-radius: 10px; padding: 9px 11px; }
+  .kpis { display: flex; margin-top: 12px; }
+  .kpi { flex: 1; display: flex; align-items: center; gap: 14px; background: #F2F2F7; border-radius: 10px; padding: 9px 12px; }
+  .kpi .days { flex: none; }
+  .conf { flex: 1; border-left: 1px solid #D1D1D6; padding-left: 14px; font-size: 9.5px; color: #3A3A3C; }
+  .conf-title { font-size: 11px; font-weight: 600; color: #1C1C1E; margin-bottom: 2px; }
   .kpi .v { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
   .kpi .l { font-size: 9px; color: #6E6E73; }
   .summary { background: #F2F2F7; border-left: 3px solid #007AFF; border-radius: 6px; padding: 9px 12px; margin-top: 10px; font-size: 11px; }
@@ -240,14 +266,10 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   </header>
 
   <div class="kpis">
-    <div class="kpi"><div class="v">${report.daysLogged}<span class="muted" style="font-size:12px"> / ${report.daysInPeriod}</span></div><div class="l">dies amb registre</div></div>
-    <div class="kpi"><div class="v">${report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'}</div><div class="l">fatiga mitjana (0–10)</div></div>
-    <div class="kpi"><div class="v" style="color:#FF3B30">${n}</div><div class="l">episodis de fatiga alta</div></div>
-    ${
-      top
-        ? `<div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">${esc(top.name)}</div><div class="l">factor amb més efecte (${formatSigned(top.effect)})</div></div>`
-        : `<div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">Cap encara</div><div class="l">factor amb un efecte clar</div></div>`
-    }
+    <div class="kpi">
+      <div class="days"><div class="v">${report.daysLogged}<span class="muted" style="font-size:12px"> / ${report.daysInPeriod}</span></div><div class="l">dies amb registre</div></div>
+      ${confidenceBlock(report)}
+    </div>
   </div>
 
   <div class="summary">${summarySentence(report)}</div>
@@ -278,9 +300,9 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
 
   <h2>Evolució de l'efecte de cada factor</h2>
   <div class="trends">${sorted.map((f) => trendCard(f, report)).join('')}</div>
-  <div class="muted small" style="margin-top:4px">Efecte de cada factor (punts de fatiga, amb la mida descrita a la taula) segons el que el model havia après al final de cada dia del període. L'escala de cada gràfic s'ajusta a la seva línia: compareu els números de l'eix, no l'alçada. Una línia plana vol dir que l'efecte ja és estable; els primers dies parteix dels pesos de l'estudi i s'ajusta a mesura que hi ha registres.</div>
+  <div class="muted small" style="margin-top:4px">Efecte de cada factor (punts de fatiga, amb la mida descrita a la taula) segons el que el model havia après al final de cada dia del període. La línia discontínua i la «mitjana» són l'efecte mitjà al llarg del període; «ara», el del darrer dia. L'escala de cada gràfic s'ajusta a la seva línia: compareu els números de l'eix, no l'alçada. Una línia plana vol dir que l'efecte ja és estable; els primers dies parteix dels pesos de l'estudi i s'ajusta a mesura que hi ha registres.</div>
 
-  <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
+  <h2>Episodis de fatiga alta i condicions en què es van donar <span style="color:#FF3B30">· ${n} ${n === 1 ? 'dia' : 'dies'}</span></h2>
   <table>
     <thead><tr>
       <th>Data</th><th>Fatiga (habitual)</th><th>Fatiga dia ant.</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
