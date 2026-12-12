@@ -39,12 +39,26 @@ export const EFFECT_REFERENCE: Record<FactorId, number> = {
   activity: 1,
 };
 
+/**
+ * One short, general tip per factor on how to lower its effect, shown in "Historial". Common-sense self-care ideas, not
+ * clinical advice ⚠️ (to review with the clinical team).
+ */
+export const FACTOR_TIPS: Record<FactorId, string> = {
+  'fatigue-prev': "Després d'un dia esgotador, guarda energia i fes pauses.",
+  'temp-change': 'Si el temps canvia molt, adapta la roba i el ritme del dia.',
+  heat: "Amb calor, refresca't i evita les hores centrals del dia.",
+  cold: "Amb fred, abriga't bé i escalfa't abans de sortir.",
+  sleep: 'Mantén uns horaris de son regulars i un descans tranquil.',
+  stress: 'Busca moments de calma i descans durant el dia.',
+  activity: "Reparteix l'esforç i fes pauses abans d'esgotar-te.",
+};
+
 export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; icon: Icon; color: string }> = {
   'fatigue-prev': {
     name: 'Fatiga alta el dia anterior',
     definition: `El dia anterior la fatiga va ser ${String(BAD_DAY_DELTA).replace('.', ',')} punts per sobre de la teva habitual`,
     icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
-    color: '#A2845E',
+    color: '#FF9500', // same icon and colour as the "Fatiga" question of the check-in
   },
   'temp-change': {
     name: 'Canvi brusc de temperatura',
@@ -79,8 +93,8 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
   activity: {
     name: 'Activitat física intensa',
     definition: 'Un dia clarament més actiu del que és habitual en tu, el dia anterior',
-    icon: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
-    color: '#FF2D55',
+    icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+    color: '#34C759', // same icon and colour as the "Activitat física" question of the check-in
   },
 };
 

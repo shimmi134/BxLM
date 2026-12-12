@@ -9,9 +9,10 @@ import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 
 import { SlidingSegmented } from '@/components/sliding-segmented';
-import { Badge, Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator } from '@/components/ui';
+import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
 import {
+  FACTOR_TIPS,
   strengthOf,
   type HighFatigueEpisode,
   type ReportPeriod,
@@ -104,12 +105,12 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer={`Efecte: quants punts afegeix el model a la teva fatiga quan hi ha el factor tal com es descriu. La temperatura és la d'aquell dia; la fatiga, el son, l'estrès i l'activitat són els que vas registrar el dia anterior. Els pesos surten d'un estudi amb 58 persones amb EM (ETH Zuric) i s'ajusten amb els teus registres (${report.daysLearnt} dies fins ara). «Efecte no clar» vol dir que encara no hi ha prou dades per saber-ho.`}>
+        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. «Efecte no clar» vol dir que encara no hi ha prou dies per saber-ho. Els consells són orientatius.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
-              {i > 0 ? <Separator inset={57} /> : null}
-              <FactorRow factor={f} episodes={report.episodes} />
+              {i > 0 ? <Separator inset={54} /> : null}
+              <FactorRow factor={f} />
             </View>
           ))}
         </Card>
@@ -117,7 +118,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Dies de fatiga alta"
-        footer={`Un dia de fatiga alta és quan arribes a ${report.threshold}/10 o quan puges ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la teva fatiga habitual. En vermell, les condicions que compleixen la definició d'algun factor; el son, l'estrès i l'activitat es comparen amb el que és habitual en tu, com fa el model. Un dia de fatiga alta no és un brot: si tens símptomes nous o que duren més de 24 hores, contacta amb el teu equip clínic.`}>
+        footer={`Aquí tens els dies en què vas estar més cansat/da: ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts per sobre del que és normal per a tu. En vermell, el que aquell dia (o el dia abans) et podria haver afectat. Un dia de fatiga alta no vol dir que tinguis un brot, però si tens símptomes nous o que et duren més de 24 hores, parla amb el teu equip clínic.`}>
         <Card>
           {report.episodes.map((e, i) => (
             <View key={e.date.toISOString()}>
@@ -160,43 +161,27 @@ function Kpi({ value, label, color = Colors.label }: { value: string; label: str
   );
 }
 
-const EFFECT_MIN = -1.5;
-const EFFECT_MAX = 2.5;
-
-function FactorRow({ factor, episodes }: { factor: TriggerFactor; episodes: HighFatigueEpisode[] }) {
+/**
+ * One factor, laid out like the reasons on "Demà": its icon as the bullet, its name and, small and grey, a tip to lower it.
+ * On the right, how much it affects you (same labels as before) and its points, small.
+ */
+function FactorRow({ factor }: { factor: TriggerFactor }) {
   const s = strengthOf(factor);
-  const count = episodes.filter((e) => factor.presentOn(e)).length;
-  const zero = ((0 - EFFECT_MIN) / (EFFECT_MAX - EFFECT_MIN)) * 100;
-  const end = ((Math.max(EFFECT_MIN, Math.min(EFFECT_MAX, factor.effect)) - EFFECT_MIN) / (EFFECT_MAX - EFFECT_MIN)) * 100;
-  const textColor = s.color === '#FFCC00' ? '#A07C00' : s.color;
-
+  const textColor = s.color === '#FFCC00' ? '#8A6D00' : s.color;
   return (
     <View style={styles.factor}>
-      <IconTile icon={factor.icon} color={factor.color} />
-      <View style={{ flex: 1, gap: 6 }}>
-        <View style={styles.factorTop}>
-          <Text style={[Type.headline, { flex: 1 }]}>{factor.name}</Text>
-          <Text style={[styles.effect, { color: textColor }]}>{formatSigned(factor.effect)}</Text>
+      <View style={styles.factorIcon}>
+        <SFIcon icon={factor.icon} size={22} color={factor.color} />
+      </View>
+      <View style={{ flex: 1, gap: 1 }}>
+        <Text style={Type.body}>{factor.name}</Text>
+        <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{FACTOR_TIPS[factor.id]}</Text>
+      </View>
+      <View style={styles.factorRight}>
+        <View style={[styles.strengthTag, { backgroundColor: `${s.color}22` }]}>
+          <Text style={[styles.strengthText, { color: textColor }]}>{s.label}</Text>
         </View>
-        <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{factor.definition}</Text>
-
-        <View style={styles.effectTrack}>
-          <View style={styles.effectRail} />
-          <View style={[styles.zero, { left: `${zero}%` }]} />
-          <View
-            style={[
-              styles.effectBar,
-              { left: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%`, backgroundColor: s.color },
-            ]}
-          />
-        </View>
-
-        <View style={styles.factorMeta}>
-          <Badge label={s.label} color={textColor} tint={`${s.color}24`} />
-          <Label>
-            {count} de {episodes.length} dies de fatiga alta · {factor.daysObserved} dies amb el factor
-          </Label>
-        </View>
+        <Text style={styles.points}>{`${formatSigned(factor.effect)} punts`}</Text>
       </View>
     </View>
   );
@@ -333,14 +318,12 @@ const styles = StyleSheet.create({
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
   kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  factor: { flexDirection: 'row', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 14 },
-  factorTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  effect: { fontFamily: Fonts.rounded, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  effectTrack: { height: 16, justifyContent: 'center', marginVertical: 2 },
-  effectRail: { position: 'absolute', left: 0, right: 0, top: 5, height: 6, borderRadius: 3, backgroundColor: Colors.fill },
-  zero: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: Colors.tertiaryLabel },
-  effectBar: { position: 'absolute', height: 8, borderRadius: 3, top: 4 },
-  factorMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.sm },
+  factor: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
+  factorIcon: { width: 26, alignItems: 'center' },
+  factorRight: { alignItems: 'flex-end', gap: 3 },
+  strengthTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
+  strengthText: { ...Type.caption1, fontWeight: '600' },
+  points: { ...Type.caption2, color: Colors.secondaryLabel, fontVariant: ['tabular-nums'] },
   episode: { paddingHorizontal: Spacing.lg, paddingVertical: 14, gap: Spacing.sm },
   episodeTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   fatiguePill: { backgroundColor: Colors.red, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
