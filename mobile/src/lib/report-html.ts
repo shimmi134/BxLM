@@ -1,0 +1,281 @@
+/**
+ * Builds the printable HTML (A4) of the triggers report for the clinical team.
+ * The same HTML is turned into a PDF by expo-print (iOS/Android) or printed from the browser (web).
+ */
+import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/mock';
+import { formatFullDate, formatShortDate } from '@/lib/dates';
+import { formatNumber, formatSigned } from '@/lib/format';
+
+function esc(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const WEEKDAY_SHORT = ['dg.', 'dl.', 'dt.', 'dc.', 'dj.', 'dv.', 'ds.'];
+
+function summarySentence(report: TriggersReport): string {
+  const harmful = report.factors
+    .filter((f) => f.effect > 0 && f.low > 0)
+    .sort((a, b) => b.effect - a.effect)
+    .slice(0, 3);
+  const helpful = report.factors.filter((f) => f.effect < 0 && f.high < 0);
+  const unclear = report.factors.filter((f) => f.low <= 0 && f.high >= 0);
+  const item = (f: TriggerFactor, capital = false) => {
+    const name = capital ? f.name : f.name.charAt(0).toLowerCase() + f.name.slice(1);
+    return `<b>${esc(name)}</b> (${formatSigned(f.effect)})`;
+  };
+  const join = (parts: string[]) =>
+    parts.length > 1 ? `${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}` : parts.join('');
+  let text = `Els factors associats amb més fatiga en aquest pacient són ${join(harmful.map((f) => item(f)))}.`;
+  if (helpful.length) {
+    text += ` ${join(helpful.map((f, i) => item(f, i === 0)))} s'${helpful.length > 1 ? 'associen' : 'associa'} amb menys fatiga.`;
+  }
+  if (unclear.length) {
+    text += ` Encara no és clar l'efecte d'aquests factors: ${unclear.map((f) => esc(f.name.toLowerCase())).join(', ')}.`;
+  }
+  return text;
+}
+
+function timelineSvg(report: TriggersReport): string {
+  const W = 680;
+  const H = 170;
+  const padL = 26;
+  const padR = 34;
+  const padT = 10;
+  const padB = 22;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+  const n = report.daily.length;
+  const step = plotW / n;
+  const temps = report.daily.map((d) => d.tMax);
+  const tMin = Math.floor(Math.min(...temps) / 5) * 5;
+  const tMaxV = Math.ceil(Math.max(...temps) / 5) * 5;
+  const yF = (v: number) => padT + plotH - (v / 10) * plotH;
+  const yT = (v: number) => padT + plotH - ((v - tMin) / (tMaxV - tMin)) * plotH;
+
+  const parts: string[] = [];
+  // Grid and left axis (fatigue)
+  for (const g of [0, 5, 7, 10]) {
+    const y = yF(g);
+    parts.push(
+      `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="${g === report.threshold ? '#FF3B30' : '#E5E5EA'}" stroke-width="${g === report.threshold ? 0.8 : 0.6}" ${g === report.threshold ? 'stroke-dasharray="3 3"' : ''}/>`,
+      `<text x="${padL - 6}" y="${y + 3}" font-size="8" text-anchor="end" fill="#8E8E93">${g}</text>`,
+    );
+  }
+  // Right axis (temperature)
+  for (const t of [tMin, (tMin + tMaxV) / 2, tMaxV]) {
+    parts.push(
+      `<text x="${W - padR + 6}" y="${yT(t) + 3}" font-size="8" fill="#FF9500">${formatNumber(t)} °C</text>`,
+    );
+  }
+  // Bars
+  report.daily.forEach((d, i) => {
+    const x = padL + i * step + step * 0.15;
+    const w = step * 0.7;
+    if (d.fatigue === null) return;
+    const high = d.fatigue >= report.threshold;
+    parts.push(
+      `<rect x="${x.toFixed(1)}" y="${yF(d.fatigue).toFixed(1)}" width="${w.toFixed(1)}" height="${(plotH - (yF(d.fatigue) - padT)).toFixed(1)}" rx="1" fill="${high ? '#FF3B30' : '#C7C7CC'}"/>`,
+    );
+  });
+  // Temperature line
+  const points = report.daily
+    .map((d, i) => `${(padL + i * step + step / 2).toFixed(1)},${yT(d.tMax).toFixed(1)}`)
+    .join(' ');
+  parts.push(`<polyline points="${points}" fill="none" stroke="#FF9500" stroke-width="1.4" stroke-linejoin="round"/>`);
+  // X labels: first day of each month + period edges
+  report.daily.forEach((d, i) => {
+    if (d.date.getDate() === 1 || i === 0) {
+      const x = padL + i * step;
+      parts.push(
+        `<line x1="${x}" x2="${x}" y1="${padT + plotH}" y2="${padT + plotH + 4}" stroke="#8E8E93" stroke-width="0.6"/>`,
+        `<text x="${x + 2}" y="${H - 6}" font-size="8" fill="#8E8E93">${esc(formatShortDate(d.date, false))}</text>`,
+      );
+    }
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">${parts.join('')}</svg>`;
+}
+
+/** Diverging bar from −1.5 to +2.5 points with the uncertainty interval as a whisker. */
+function effectBar(f: TriggerFactor): string {
+  const lo = -1.5;
+  const hi = 2.5;
+  const W = 150;
+  const H = 18;
+  const x = (v: number) => ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * W;
+  const zero = x(0);
+  const color = strengthOf(f).color;
+  const barX = Math.min(zero, x(f.effect));
+  const barW = Math.abs(x(f.effect) - zero);
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="6" width="${W}" height="6" rx="3" fill="#F2F2F7"/>
+    <rect x="${barX.toFixed(1)}" y="5" width="${barW.toFixed(1)}" height="8" rx="2" fill="${color}"/>
+    <line x1="${x(f.low).toFixed(1)}" x2="${x(f.high).toFixed(1)}" y1="9" y2="9" stroke="#1C1C1E" stroke-width="1"/>
+    <line x1="${x(f.low).toFixed(1)}" x2="${x(f.low).toFixed(1)}" y1="5" y2="13" stroke="#1C1C1E" stroke-width="1"/>
+    <line x1="${x(f.high).toFixed(1)}" x2="${x(f.high).toFixed(1)}" y1="5" y2="13" stroke="#1C1C1E" stroke-width="1"/>
+    <line x1="${zero.toFixed(1)}" x2="${zero.toFixed(1)}" y1="1" y2="17" stroke="#8E8E93" stroke-width="0.8"/>
+  </svg>`;
+}
+
+function cell(value: string, flagged: boolean): string {
+  return `<td class="num${flagged ? ' flag' : ''}">${value}</td>`;
+}
+
+function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
+  const present = factors.filter((f) => f.presentOn(e));
+  const is = (id: string) => present.some((f) => f.id === id);
+  const chips = present
+    .map((f) => `<span class="chip" style="background:${f.color}1F;color:${f.color}">${esc(f.name)}</span>`)
+    .join(' ');
+  return `<tr>
+    <td class="date">${WEEKDAY_SHORT[e.date.getDay()]} ${esc(formatShortDate(e.date))}</td>
+    <td class="num"><span class="fat">${e.fatigue}</span></td>
+    ${cell(`${e.tMax} °C <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`, is('heat') || is('temp-change'))}
+    ${cell(`${e.tMin} °C`, is('cold'))}
+    ${cell(`${e.sleep}/10`, is('sleep'))}
+    ${cell(`${e.stress}/10`, is('stress'))}
+    ${cell(`${e.activityPrev}/10`, is('activity'))}
+    <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
+  </tr>`;
+}
+
+export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Date = new Date()): string {
+  const n = report.episodes.length;
+  const sorted = [...report.factors].sort((a, b) => b.effect - a.effect);
+  const top = sorted[0];
+
+  const factorRows = sorted
+    .map((f) => {
+      const s = strengthOf(f);
+      const count = report.episodes.filter((e) => f.presentOn(e)).length;
+      return `<tr>
+        <td><div class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</div><div class="muted small">${esc(f.definition)}</div></td>
+        <td class="num"><b style="color:${s.color === '#FFCC00' ? '#B28F00' : s.color}">${formatSigned(f.effect)}</b><div class="muted small">${formatSigned(f.low)} a ${formatSigned(f.high)}</div></td>
+        <td>${effectBar(f)}</td>
+        <td class="num"><b>${count}</b> de ${n}<div class="ebar"><span style="width:${(count / Math.max(1, n)) * 100}%;background:${f.color}"></span></div></td>
+        <td class="num">${f.daysObserved}</td>
+        <td><span class="tag" style="background:${s.color}22;color:${s.color === '#FFCC00' ? '#8A6D00' : s.color}">${s.label}</span></td>
+      </tr>`;
+    })
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8" />
+<title>Informe de desencadenants · ${esc(report.patientCode)}</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+         color: #1C1C1E; font-size: 10.5px; line-height: 1.4; margin: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  h1 { font-size: 22px; letter-spacing: -0.3px; margin: 0; }
+  h2 { font-size: 13px; margin: 18px 0 6px; letter-spacing: -0.1px; }
+  .muted { color: #8E8E93; }
+  .small { font-size: 9px; }
+  header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #1C1C1E; padding-bottom: 10px; }
+  .subtitle { color: #6E6E73; font-size: 11px; margin-top: 2px; }
+  .meta { text-align: right; font-size: 10px; color: #3A3A3C; }
+  .meta b { color: #1C1C1E; }
+  .proto { display: inline-block; background: #FFF4CC; color: #8A5A00; font-weight: 700; font-size: 8.5px; letter-spacing: 0.5px;
+           padding: 2px 7px; border-radius: 99px; margin-top: 6px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+  .kpi { background: #F2F2F7; border-radius: 10px; padding: 9px 11px; }
+  .kpi .v { font-size: 19px; font-weight: 700; letter-spacing: -0.3px; }
+  .kpi .l { font-size: 9px; color: #6E6E73; }
+  .summary { background: #F2F2F7; border-left: 3px solid #007AFF; border-radius: 6px; padding: 9px 12px; margin-top: 10px; font-size: 11px; }
+  .card { border: 1px solid #E5E5EA; border-radius: 10px; padding: 10px 12px; }
+  .legend { display: flex; gap: 14px; font-size: 9px; color: #6E6E73; margin-top: 4px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 8.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #8E8E93; font-weight: 600;
+       border-bottom: 1px solid #D1D1D6; padding: 5px 6px; }
+  td { border-bottom: 1px solid #F2F2F7; padding: 6px; vertical-align: middle; }
+  tr { page-break-inside: avoid; }
+  td.num { white-space: nowrap; }
+  td.flag { color: #D70015; font-weight: 700; }
+  td.date { white-space: nowrap; font-weight: 600; }
+  .fname { font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .tag { font-size: 9px; font-weight: 600; padding: 2px 7px; border-radius: 99px; white-space: nowrap; }
+  .chip { display: inline-block; font-size: 8.5px; font-weight: 600; padding: 1px 6px; border-radius: 99px; margin: 1px 0; white-space: nowrap; }
+  .fat { display: inline-block; min-width: 22px; text-align: center; background: #FF3B30; color: white; font-weight: 700; border-radius: 6px; padding: 1px 5px; }
+  .ebar { height: 4px; background: #F2F2F7; border-radius: 2px; margin-top: 3px; width: 60px; overflow: hidden; }
+  .ebar span { display: block; height: 4px; border-radius: 2px; }
+  .notes { margin-top: 14px; font-size: 9.5px; color: #3A3A3C; columns: 2; column-gap: 18px; }
+  .notes p { margin: 0 0 6px; break-inside: avoid; }
+  footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #E5E5EA; font-size: 8.5px; color: #8E8E93; display: flex; justify-content: space-between; }
+  .avoid-break { page-break-inside: avoid; }
+</style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Informe de desencadenants de fatiga</h1>
+      <div class="subtitle">El meu dia amb EM · Esclerosi múltiple · Per a l'equip clínic</div>
+      <span class="proto">PROTOTIP · DADES D'EXEMPLE</span>
+    </div>
+    <div class="meta">
+      Pacient: <b>${esc(report.patientCode)}</b><br/>
+      Període: <b>${esc(formatShortDate(report.periodStart))} – ${esc(formatShortDate(report.periodEnd))}</b><br/>
+      Generat el ${esc(formatFullDate(generatedAt))}
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><div class="v">${report.daysLogged}<span class="muted" style="font-size:12px"> / ${report.daysInPeriod}</span></div><div class="l">dies amb registre</div></div>
+    <div class="kpi"><div class="v">${formatNumber(report.meanFatigue, 1)}</div><div class="l">fatiga mitjana (0–10)</div></div>
+    <div class="kpi"><div class="v" style="color:#FF3B30">${n}</div><div class="l">episodis de fatiga alta (≥ ${report.threshold}/10)</div></div>
+    <div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">${esc(top.name)}</div><div class="l">factor amb més efecte (${formatSigned(top.effect)})</div></div>
+  </div>
+
+  <div class="summary">${summarySentence(report)}</div>
+
+  <h2>Evolució de la fatiga i la temperatura màxima</h2>
+  <div class="card avoid-break">
+    ${timelineSvg(report)}
+    <div class="legend">
+      <span><i style="background:#C7C7CC"></i>Fatiga diària</span>
+      <span><i style="background:#FF3B30"></i>Episodi de fatiga alta</span>
+      <span><i style="background:#FF9500;height:2px;vertical-align:2px"></i>Temperatura màxima (eix dret)</span>
+      <span>Els buits són dies sense registre.</span>
+    </div>
+  </div>
+
+  <h2>Com afecta cada factor</h2>
+  <table class="avoid-break">
+    <thead><tr>
+      <th style="width:31%">Factor i definició</th>
+      <th>Efecte</th>
+      <th>Efecte i interval (−1,5 a +2,5 punts)</th>
+      <th>Present en episodis</th>
+      <th>Dies amb el factor</th>
+      <th>Valoració</th>
+    </tr></thead>
+    <tbody>${factorRows}</tbody>
+  </table>
+  <div class="muted small" style="margin-top:4px">Efecte: canvi mitjà de la fatiga (punts sobre 10) els dies que el factor és present, respecte dels dies que no ho és, tenint en compte la resta de factors. La línia negra és l'interval d'incertesa: si travessa el zero, l'efecte encara no és clar.</div>
+
+  <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
+  <table>
+    <thead><tr>
+      <th>Data</th><th>Fatiga</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
+      <th>Son nit ant.</th><th>Estrès</th><th>Activitat dia ant.</th><th>Factors presents</th>
+    </tr></thead>
+    <tbody>${report.episodes.map((e) => episodeRow(e, report.factors)).join('')}</tbody>
+  </table>
+  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor.</div>
+
+  <div class="notes">
+    <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
+    <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
+    <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
+    <p><b>Model.</b> Model interpretable (sense caixes negres) amb sis factors: calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
+  </div>
+
+  <footer>
+    <span>Generat amb «El meu dia amb EM» (prototip, bitsxlaMarató 2026). No és un diagnòstic.</span>
+    <span>Pacient ${esc(report.patientCode)}</span>
+  </footer>
+</body>
+</html>`;
+}

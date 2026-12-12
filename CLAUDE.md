@@ -24,7 +24,9 @@ Team of four: **Sami, Marc, Miquel, Guillem**. Each runs their own Claude on thi
 - Project skills (auto-loaded by Claude Code): `challenge-brief`, `ms-datasets`, `ms-domain-knowledge`, `hidden-cost`.
 
 ## Working rules for Claude in this repo
-- **Current phase (2026-12-11): research and solution design. No code exists yet.** Ask the teammate before you start writing code.
+- **Current phase (2026-12-12): first prototype.** `mobile/` holds an Expo app (4 tabs: check-in, tomorrow's forecast,
+  triggers + PDF, hidden cost); read `mobile/README.md` and `mobile/AGENTS.md` before touching it. Forecast and triggers are
+  example data in `mobile/src/data/mock.ts`; no model code exists yet. Ask the teammate before starting new code.
 - **Every number needs a source.** Use the figures and citations in `docs/`; never invent statistics. Mark anything unverified with ⚠️.
 - Respect the scope rule above. Never present the tool as diagnosing relapses; ambient temperature is only a *proxy* for core temperature.
 - When you learn something new and useful (dataset schema, mentor answers, new papers), **write it into the matching `docs/` file** with

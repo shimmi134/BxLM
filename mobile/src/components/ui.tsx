@@ -1,0 +1,335 @@
+/** Shared Apple-style building blocks: screen with large title, grouped cards, rows, buttons, badges. */
+import * as Haptics from 'expo-haptics';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import type { ReactNode } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { Icon } from '@/data/mock';
+import { BottomTabInset, Colors, MaxContentWidth, Radius, Spacing, Tints, Type } from '@/constants/theme';
+
+/* ------------------------------ Screen ------------------------------ */
+
+export function Screen({
+  eyebrow,
+  title,
+  subtitle,
+  accessory,
+  children,
+}: {
+  /** Small uppercase line above the title, e.g. the date. */
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  /** Element shown at the right of the title (e.g. a badge). */
+  accessory?: ReactNode;
+  children: ReactNode;
+}) {
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={[
+        styles.screenContent,
+        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
+      ]}>
+      <View style={styles.inner}>
+        <View style={styles.header}>
+          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
+          <View style={styles.titleRow}>
+            <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
+              {title}
+            </Text>
+            {accessory}
+          </View>
+          {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
+        </View>
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+/* --------------------------- Cards & sections --------------------------- */
+
+export function Section({
+  title,
+  footer,
+  children,
+  style,
+}: {
+  title?: string;
+  footer?: ReactNode;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.section, style]}>
+      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {children}
+      {footer ? (
+        typeof footer === 'string' ? (
+          <Text style={styles.sectionFooter}>{footer}</Text>
+        ) : (
+          <View style={styles.sectionFooterView}>{footer}</View>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
+}
+
+export function Separator({ inset = Spacing.lg }: { inset?: number }) {
+  return <View style={[styles.separator, { marginLeft: inset }]} />;
+}
+
+/* ------------------------------- Icons ------------------------------- */
+
+export function SFIcon({
+  icon,
+  size = 17,
+  color = Colors.label,
+  weight,
+}: {
+  icon: Icon;
+  size?: number;
+  color?: string;
+  weight?: SymbolViewProps['weight'];
+}) {
+  return (
+    <SymbolView
+      name={icon as SymbolViewProps['name']}
+      size={size}
+      tintColor={color}
+      weight={Platform.OS === 'ios' ? weight : undefined}
+      resizeMode="scaleAspectFit"
+      style={{ width: size, height: size }}
+    />
+  );
+}
+
+/** Settings-style rounded square with a white glyph. */
+export function IconTile({ icon, color, size = 29 }: { icon: Icon; color: string; size?: number }) {
+  return (
+    <View style={[styles.iconTile, { backgroundColor: color, width: size, height: size, borderRadius: size * 0.24 }]}>
+      <SFIcon icon={icon} size={size * 0.6} color="#FFFFFF" weight="semibold" />
+    </View>
+  );
+}
+
+/* ------------------------------- Rows ------------------------------- */
+
+export function Row({
+  icon,
+  iconColor,
+  title,
+  subtitle,
+  value,
+  right,
+  onPress,
+  chevron,
+  destructive,
+}: {
+  icon?: Icon;
+  iconColor?: string;
+  title: string;
+  subtitle?: string;
+  value?: string;
+  right?: ReactNode;
+  onPress?: () => void;
+  chevron?: boolean;
+  destructive?: boolean;
+}) {
+  const content = (pressed: boolean) => (
+    <View style={[styles.row, pressed && styles.rowPressed]}>
+      {icon ? <IconTile icon={icon} color={iconColor ?? Colors.blue} /> : null}
+      <View style={styles.rowText}>
+        <Text style={[Type.body, destructive && { color: Colors.red }]} numberOfLines={2}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text style={[Type.footnote, { color: Colors.secondaryLabel }]} numberOfLines={3}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      {value ? <Text style={[Type.body, { color: Colors.secondaryLabel }]}>{value}</Text> : null}
+      {right}
+      {chevron ? (
+        <SFIcon
+          icon={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+          size={13}
+          color={Colors.tertiaryLabel}
+          weight="semibold"
+        />
+      ) : null}
+    </View>
+  );
+  if (!onPress) return content(false);
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button">
+      {({ pressed }) => content(pressed)}
+    </Pressable>
+  );
+}
+
+/* ------------------------------ Buttons ------------------------------ */
+
+export function Button({
+  title,
+  onPress,
+  icon,
+  variant = 'filled',
+  disabled,
+  style,
+}: {
+  title: string;
+  onPress: () => void;
+  icon?: Icon;
+  variant?: 'filled' | 'tinted' | 'plain' | 'destructive';
+  disabled?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const palette = {
+    filled: { bg: Colors.blue, fg: '#FFFFFF' },
+    tinted: { bg: Tints.blue, fg: Colors.blue },
+    plain: { bg: 'transparent', fg: Colors.blue },
+    destructive: { bg: Tints.red, fg: Colors.red },
+  }[variant];
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={() => {
+        if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
+        onPress();
+      }}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: disabled && variant === 'filled' ? Colors.fillStrong : palette.bg },
+        variant === 'plain' && styles.buttonPlain,
+        pressed && !disabled && { opacity: 0.7 },
+        style,
+      ]}>
+      {icon ? <SFIcon icon={icon} size={17} color={disabled ? Colors.secondaryLabel : palette.fg} weight="semibold" /> : null}
+      <Text
+        style={[
+          Type.headline,
+          { color: disabled ? Colors.secondaryLabel : palette.fg },
+          variant === 'plain' && { fontWeight: '400' },
+        ]}>
+        {title}
+      </Text>
+    </Pressable>
+  );
+}
+
+/* ------------------------------- Badges ------------------------------- */
+
+export function Badge({ label, color = Colors.orange, tint }: { label: string; color?: string; tint?: string }) {
+  return (
+    <View style={[styles.badge, { backgroundColor: tint ?? `${color}22` }]}>
+      <Text style={[Type.caption1, { color, fontWeight: '600' }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** Marks screens whose numbers are placeholders until the model exists. */
+export function ExampleDataBadge() {
+  return <Badge label="Dades d'exemple" color="#B25000" tint={Tints.yellow} />;
+}
+
+/* ----------------------------- Text helpers ----------------------------- */
+
+export function Label({ children, style }: { children: ReactNode; style?: StyleProp<TextStyle> }) {
+  return <Text style={[Type.footnote, { color: Colors.secondaryLabel }, style]}>{children}</Text>;
+}
+
+/* ------------------------------- Bars ------------------------------- */
+
+/** Thin rounded progress bar. `value` and `max` in the same unit. */
+export function Bar({
+  value,
+  max,
+  color,
+  height = 6,
+  track = Colors.fill,
+}: {
+  value: number;
+  max: number;
+  color: string;
+  height?: number;
+  track?: string;
+}) {
+  const pct = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: track, overflow: 'hidden' }}>
+      <View style={{ width: `${pct * 100}%`, height, borderRadius: height / 2, backgroundColor: color }} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: Colors.background },
+  screenContent: { paddingHorizontal: Spacing.lg, alignItems: 'center' },
+  inner: { width: '100%', maxWidth: MaxContentWidth },
+  header: { marginBottom: Spacing.xl, paddingHorizontal: Spacing.xs },
+  eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  title: { flexShrink: 1 },
+  subtitle: { color: Colors.secondaryLabel, marginTop: 2 },
+  section: { marginBottom: Spacing.xxl - 4 },
+  sectionTitle: {
+    ...Type.footnote,
+    color: Colors.secondaryLabel,
+    marginBottom: 7,
+    paddingHorizontal: Spacing.lg,
+  },
+  sectionFooter: {
+    ...Type.footnote,
+    color: Colors.secondaryLabel,
+    marginTop: 7,
+    paddingHorizontal: Spacing.lg,
+  },
+  sectionFooterView: { marginTop: 7, paddingHorizontal: Spacing.lg },
+  card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
+  separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
+  iconTile: { alignItems: 'center', justifyContent: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: 11,
+    minHeight: 44,
+    backgroundColor: Colors.card,
+  },
+  rowPressed: { backgroundColor: '#E5E5EA' },
+  rowText: { flex: 1, gap: 1 },
+  button: {
+    minHeight: 50,
+    borderRadius: Radius.button,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.xl,
+  },
+  buttonPlain: { minHeight: 44 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, alignSelf: 'flex-start' },
+});

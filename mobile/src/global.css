@@ -1,0 +1,14 @@
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #f2f2f7;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+input[type='range'] {
+  accent-color: #007aff;
+}
