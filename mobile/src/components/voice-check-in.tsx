@@ -1,7 +1,8 @@
 /**
- * "Respon amb la veu": the spoken daily check-in on the Avui tab (R1; docs/09-voice-capture.md §9).
- * The answers fill the sliders below, so the person can see and change them. Hidden where speech recognition is not
- * available (for example in Expo Go, which lacks the native module, or in Firefox).
+ * The spoken daily check-in on the Avui tab (R1; docs/09-voice-capture.md §9), started from Mode veu.
+ * The answers fill the sliders below, so the person can see and change them. There is no start button of its own (the
+ * Mode veu card has one): the card only shows while the dialogue runs, or to show its last message or the relapse alert.
+ * Hidden where speech recognition is not available (for example in Expo Go, which lacks the native module, or in Firefox).
  */
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
@@ -58,6 +59,8 @@ export function VoiceCheckIn({
   }, [running, setVoiceBusy]);
 
   if (!support?.recognition) return null;
+  // Idle with nothing to say: stay mounted (Mode veu starts the dialogue through `pendingStart`) but show nothing.
+  if (!running && !voice.message && !voice.alert) return null;
 
   const listening = voice.phase === 'listening';
 
@@ -77,14 +80,11 @@ export function VoiceCheckIn({
             <Button variant="plain" title="Atura" onPress={voice.stop} />
           </View>
         ) : (
-          <View style={styles.block}>
-            <Button title="Respon amb la veu" icon={MIC} onPress={voice.start} />
-            <Text style={styles.hint}>
-              Et faré les 4 preguntes i la dels símptomes de brot. Respon amb un número del 0 al 10, o sí o no, i el
-              formulari s&apos;omple sol. Abans d&apos;enviar, et llegiré el que he apuntat.
-            </Text>
-            {voice.message ? <Text style={Type.subheadline}>{voice.message}</Text> : null}
-          </View>
+          voice.message ? (
+            <View style={styles.block}>
+              <Text style={Type.subheadline}>{voice.message}</Text>
+            </View>
+          ) : null
         )}
 
         {voice.alert ? (

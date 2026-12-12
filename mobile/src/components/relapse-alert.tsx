@@ -31,6 +31,6 @@ export function RelapseAlert() {
 }
 
 const styles = StyleSheet.create({
-  relapse: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: Tints.red, marginBottom: Spacing.xxl - 4 },
+  relapse: { padding: Spacing.lg, gap: Spacing.sm, backgroundColor: Tints.red },
   alertHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 });

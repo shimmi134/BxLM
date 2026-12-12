@@ -370,13 +370,13 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  recovery: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, marginBottom: Spacing.lg },
+  recovery: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md },
   pseudo: { alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: Spacing.sm, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.separator },
   pseudoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  waiting: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
+  waiting: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md },
   waitingText: { textAlign: 'center', color: Colors.secondaryLabel },
   waitingButton: { alignSelf: 'stretch', marginTop: Spacing.sm },
-  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.md },
+  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md },
   // Same place and style as the other cards' titles (top-left, bold): the hero has more padding, so it is pulled back.
   heroEyebrow: {
     alignSelf: 'flex-start',
@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.lg - Spacing.xl,
     marginTop: Spacing.md - Spacing.xl,
   },
-  stats: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
+  stats: { flexDirection: 'row', gap: Spacing.lg },
   stat: {
     flex: 1,
     paddingHorizontal: Spacing.lg,

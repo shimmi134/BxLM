@@ -6,6 +6,7 @@ import {
   createContext,
   isValidElement,
   useContext,
+  useId,
   useState,
   type ReactElement,
   type ReactNode,
@@ -22,6 +23,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Icon } from '@/data/factors';
 import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
@@ -57,8 +59,9 @@ export function Screen({
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
         styles.screenContent,
-        { paddingTop: insets.top + Spacing.md, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
+        { paddingTop: insets.top + Spacing.xxl + Spacing.md, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
       ]}>
+      <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
       <View style={styles.inner}>
         <View style={styles.header}>
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
@@ -73,6 +76,40 @@ export function Screen({
         <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
       </View>
     </ScrollView>
+  );
+}
+
+/** Height of the coloured wash under the status bar and the large title (plus the safe area). */
+const BACKDROP_HEIGHT = 270;
+
+/**
+ * The wash at the top of every screen, as in Apple Health's Summary, in green to blue: fading into the grey
+ * background before the first card. It scrolls with the content.
+ */
+function HealthBackdrop({ height }: { height: number }) {
+  // Every tab keeps its screen mounted: gradient ids must be unique, or on web all screens but one draw nothing.
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const hue = `health-hue-${id}`;
+  const fade = `health-fade-${id}`;
+  return (
+    <View pointerEvents="none" style={[styles.backdrop, { height }]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <LinearGradient id={hue} x1="0" y1="1" x2="1" y2="0">
+            <Stop offset="0" stopColor="#97DFC0" />
+            <Stop offset="0.5" stopColor="#8ED2D6" />
+            <Stop offset="1" stopColor="#8DB6F2" />
+          </LinearGradient>
+          <LinearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={Colors.background} stopOpacity={0} />
+            <Stop offset="0.5" stopColor={Colors.background} stopOpacity={0} />
+            <Stop offset="1" stopColor={Colors.background} stopOpacity={1} />
+          </LinearGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill={`url(#${hue})`} />
+        <Rect width="100%" height="100%" fill={`url(#${fade})`} />
+      </Svg>
+    </View>
   );
 }
 
@@ -314,13 +351,15 @@ export function Bar({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   screenContent: { paddingHorizontal: Spacing.lg, alignItems: 'center' },
-  inner: { width: '100%', maxWidth: MaxContentWidth },
-  header: { marginBottom: Spacing.xl, paddingHorizontal: Spacing.xs },
+  backdrop: { position: 'absolute', top: 0, left: 0, right: 0 },
+  // Every box on a screen is a direct child here, so they are all the same distance apart.
+  inner: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.lg },
+  header: { marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
   eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },
   subtitle: { color: Colors.secondaryLabel, marginTop: 2 },
-  section: { marginBottom: Spacing.xxl - 4 },
+  section: {},
   sectionTitle: {
     ...Type.footnote,
     color: Colors.secondaryLabel,

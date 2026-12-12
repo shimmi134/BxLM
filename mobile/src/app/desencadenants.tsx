@@ -92,7 +92,6 @@ export default function TriggersScreen() {
         icon={{ ios: 'square.and.arrow.up', android: 'ios_share', web: 'picture_as_pdf' }}
         onPress={onExport}
         disabled={exporting}
-        style={{ marginBottom: Spacing.xxl - 4 }}
       />
 
       {/* The period's numbers and its daily chart, in one card */}
@@ -421,7 +420,7 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   kpis: { flexDirection: 'row', paddingBottom: Spacing.lg },
-  demoCard: { padding: Spacing.lg, gap: Spacing.sm, marginBottom: Spacing.lg },
+  demoCard: { padding: Spacing.lg, gap: Spacing.sm },
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
   kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
