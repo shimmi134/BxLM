@@ -44,7 +44,7 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
   or a strength label. Desencadenants keeps its own labels.
 - **Why:** with missing inputs the model counted them as "as usual" and still showed a full forecast, with the same interval
   and confidence as with all the data, which overstated how sure it was.
-- **Agreed by:** Miquel. Marc (model author): ⚠️ to confirm.
+- **Agreed by:** Miquel and Marc (model author), 2026-12-12.
 
 ## 2026-12-12: One high-fatigue rule everywhere; previous-day fatigue shown as a factor
 - **Decision:** a high-fatigue day is **fatigue ≥ usual + 1.5 or ≥ 7** in the forecast, the Desencadenants screen, the chart and the PDF
