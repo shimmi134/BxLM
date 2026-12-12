@@ -1,10 +1,12 @@
 /**
  * Web version of the tab bar: a floating rounded rectangle at the bottom of the page (like the iOS 26 tab bar). The tab of
- * the screen you are on sits on a slightly darker rounded rectangle, with its icon and name in blue.
+ * the screen you are on sits on a slightly darker rounded rectangle, with its icon and name in blue; when the screen
+ * changes, that rectangle slides to the new tab.
  */
+import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
-import type { ComponentProps } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Animated, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { SFIcon } from '@/components/ui';
 import { Colors, Fonts, MaxContentWidth } from '@/constants/theme';
@@ -45,10 +47,51 @@ export default function AppTabs() {
   );
 }
 
+const BAR_PADDING = 5;
+const TAB_GAP = 4;
+
+function activeIndex(pathname: string): number {
+  const i = TABS.findIndex((t) => (t.href === '/' ? pathname === '/' : pathname.startsWith(t.href)));
+  return Math.max(0, i);
+}
+
 function TabBar({ children, style, ...props }: TabListProps) {
+  const index = activeIndex(usePathname());
+  const [barWidth, setBarWidth] = useState(0);
+  // Position of the highlight, in tabs (0 = first tab). Starts on the current tab, then springs to each new one.
+  const [position] = useState(() => new Animated.Value(index));
+
+  useEffect(() => {
+    Animated.spring(position, { toValue: index, useNativeDriver: false, speed: 16, bounciness: 2 }).start();
+  }, [index, position]);
+
+  const tabWidth = barWidth > 0 ? (barWidth - 2 * BAR_PADDING - (TABS.length - 1) * TAB_GAP) / TABS.length : 0;
+  const onLayout = (e: LayoutChangeEvent) => setBarWidth(e.nativeEvent.layout.width);
+
   return (
     <View {...props} style={[styles.barWrap, style]}>
-      <View style={styles.bar}>{children}</View>
+      <View style={styles.bar} onLayout={onLayout}>
+        {tabWidth > 0 ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.highlight,
+              {
+                width: tabWidth,
+                transform: [
+                  {
+                    translateX: position.interpolate({
+                      inputRange: [0, TABS.length - 1],
+                      outputRange: [0, (TABS.length - 1) * (tabWidth + TAB_GAP)],
+                    }),
+                  },
+                ],
+              },
+            ]}
+          />
+        ) : null}
+        {children}
+      </View>
     </View>
   );
 }
@@ -63,7 +106,7 @@ function TabButton({ icon, label, isFocused, ...props }: TabButtonProps) {
       {...props}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => [styles.tab, isFocused && styles.tabActive, pressed && { opacity: 0.6 }]}>
+      style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
       <SFIcon icon={icon} size={22} color={color} />
       <Text style={[styles.tabLabel, { color }, isFocused && { fontWeight: '600' }]} numberOfLines={1}>
         {label}
@@ -88,8 +131,8 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: MaxContentWidth - 32,
     flexDirection: 'row',
-    padding: 5,
-    gap: 4,
+    padding: BAR_PADDING,
+    gap: TAB_GAP,
     borderRadius: 30,
     backgroundColor: 'rgba(255, 255, 255, 0.82)',
     borderWidth: StyleSheet.hairlineWidth,
@@ -102,6 +145,13 @@ const styles = StyleSheet.create({
     backdropFilter: 'saturate(180%) blur(20px)',
   },
   tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 6, borderRadius: 25, cursor: 'pointer' },
-  tabActive: { backgroundColor: 'rgba(120, 120, 128, 0.16)' },
+  highlight: {
+    position: 'absolute',
+    top: BAR_PADDING,
+    bottom: BAR_PADDING,
+    left: BAR_PADDING,
+    borderRadius: 25,
+    backgroundColor: 'rgba(120, 120, 128, 0.16)',
+  },
   tabLabel: { fontFamily: Fonts.sans, fontSize: 10, fontWeight: '500', letterSpacing: 0.1 },
 });

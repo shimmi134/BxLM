@@ -321,10 +321,10 @@ const styles = StyleSheet.create({
   sectionFooterView: { marginTop: 7, paddingHorizontal: Spacing.lg },
   card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
   cardTitle: {
-    ...Type.footnote,
+    ...Type.subheadline,
     fontWeight: '700',
-    color: Colors.secondaryLabel,
-    letterSpacing: 0.4,
+    color: Colors.label,
+    letterSpacing: 0.3,
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
     paddingBottom: 2,

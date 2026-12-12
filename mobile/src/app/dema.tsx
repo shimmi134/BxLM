@@ -91,7 +91,7 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
   return (
     <>
       <Card style={styles.hero}>
-        <Text style={[Type.footnote, styles.heroEyebrow]}>FATIGA ESPERADA</Text>
+        <Text style={[Type.subheadline, styles.heroEyebrow]}>FATIGA ESPERADA</Text>
         <FatigueRing value={forecast.expected} />
         <Text style={[Type.title2, { color, textAlign: 'center' }]}>Fatiga {fatigueLabel(forecast.expected)}</Text>
         <View style={styles.heroFacts}>
@@ -256,9 +256,9 @@ const styles = StyleSheet.create({
   // Same place and style as the other cards' titles (top-left, bold): the hero has more padding, so it is pulled back.
   heroEyebrow: {
     alignSelf: 'flex-start',
-    color: Colors.secondaryLabel,
+    color: Colors.label,
     fontWeight: '700',
-    letterSpacing: 0.4,
+    letterSpacing: 0.3,
     marginLeft: Spacing.lg - Spacing.xl,
     marginTop: Spacing.md - Spacing.xl,
   },
