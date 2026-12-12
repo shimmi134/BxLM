@@ -2,7 +2,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 
-import { Colors, Fonts, fatigueColor } from '@/constants/theme';
+import { Colors, Fonts, fatigueColor, inkOf } from '@/constants/theme';
 import { formatNumber } from '@/lib/format';
 
 export function FatigueRing({ value, size = 168, stroke = 16 }: { value: number; size?: number; stroke?: number }) {
@@ -27,7 +27,7 @@ export function FatigueRing({ value, size = 168, stroke = 16 }: { value: number;
         />
       </Svg>
       <View style={[StyleSheet.absoluteFill, styles.center]}>
-        <Text style={[styles.value, { color }]}>{formatNumber(value, 1)}</Text>
+        <Text style={[styles.value, { color: inkOf(color) }]}>{formatNumber(value, 1)}</Text>
         <Text style={styles.max}>de 10</Text>
       </View>
     </View>

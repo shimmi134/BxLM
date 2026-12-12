@@ -8,7 +8,7 @@ import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, Vi
 import { DateField } from '@/components/date-field';
 import { Segmented } from '@/components/segmented';
 import { Card, IconTile, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
+import { Colors, Fonts, Ink, Spacing, Type } from '@/constants/theme';
 import { CATEGORY_INFO, RECURRENCE_LABEL, newId, type Expense, type ExpenseCategory, type Recurrence } from '@/lib/cost';
 import { parseDecimal } from '@/lib/format';
 
@@ -57,11 +57,11 @@ export function ExpenseSheet({
         <View style={[styles.sheet, Platform.OS === 'web' && styles.webSheet]}>
           <View style={styles.navBar}>
             <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button">
-              <Text style={[Type.body, { color: Colors.blue }]}>Cancel·la</Text>
+              <Text style={[Type.body, { color: Ink.blue }]}>Cancel·la</Text>
             </Pressable>
             <Text style={Type.headline}>Nova despesa</Text>
             <Pressable onPress={save} disabled={!valid} hitSlop={10} accessibilityRole="button">
-              <Text style={[Type.headline, { color: valid ? Colors.blue : Colors.tertiaryLabel }]}>Afegeix</Text>
+              <Text style={[Type.headline, { color: valid ? Ink.blue : Colors.tertiaryLabel }]}>Afegeix</Text>
             </Pressable>
           </View>
 
@@ -75,7 +75,7 @@ export function ExpenseSheet({
                       <IconTile icon={CATEGORY_INFO[c].icon} color={CATEGORY_INFO[c].color} />
                       <Text style={[Type.body, { flex: 1 }]}>{CATEGORY_INFO[c].label}</Text>
                       {c === category ? (
-                        <SFIcon icon={{ ios: 'checkmark', android: 'check', web: 'check' }} size={17} color={Colors.blue} weight="semibold" />
+                        <SFIcon icon={{ ios: 'checkmark', android: 'check', web: 'check' }} size={17} color={Ink.blue} weight="semibold" />
                       ) : null}
                     </Pressable>
                   </View>

@@ -5,6 +5,7 @@
 import type { SFSymbol } from 'expo-symbols';
 
 import weights from '@/data/weights-population.json';
+import { Pastel } from '@/constants/palette';
 import { BAD_DAY_DELTA, isHighFatigueDay } from '@/lib/risk-model';
 
 export type Icon = { ios: SFSymbol; android: string; web: string };
@@ -58,43 +59,43 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
     name: 'Fatiga alta el dia anterior',
     definition: `El dia anterior la fatiga va ser ${String(BAD_DAY_DELTA).replace('.', ',')} punts per sobre de la teva habitual`,
     icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
-    color: '#FF9500', // same icon and colour as the "Fatiga" question of the check-in
+    color: Pastel.orange, // same icon and colour as the "Fatiga" question of the check-in
   },
   'temp-change': {
     name: 'Canvi brusc de temperatura',
     definition: `La màxima canvia ${THRESHOLDS.tempChange} °C respecte del dia anterior`,
     icon: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
-    color: '#FF9500',
+    color: Pastel.orange,
   },
   heat: {
     name: 'Calor',
     definition: `Màxima de ${THRESHOLDS.heatTMax + EFFECT_REFERENCE.heat} °C (${EFFECT_REFERENCE.heat} °C per sobre de ${THRESHOLDS.heatTMax} °C)`,
     icon: { ios: 'sun.max.fill', android: 'sunny', web: 'sunny' },
-    color: '#FF3B30',
+    color: Pastel.red,
   },
   cold: {
     name: 'Fred',
     definition: `Mínima de ${THRESHOLDS.coldTMin - EFFECT_REFERENCE.cold} °C (${EFFECT_REFERENCE.cold} °C per sota de ${THRESHOLDS.coldTMin} °C)`,
     icon: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
-    color: '#30B0C7',
+    color: Pastel.teal,
   },
   sleep: {
     name: 'Son de mala qualitat',
     definition: 'Una nit clarament pitjor del que és habitual en tu, al registre del dia anterior',
     icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' },
-    color: '#5856D6',
+    color: Pastel.indigo,
   },
   stress: {
     name: 'Estrès alt',
     definition: 'Un dia clarament més estressant del que és habitual en tu, el dia anterior',
     icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
-    color: '#AF52DE',
+    color: Pastel.purple,
   },
   activity: {
     name: 'Activitat física intensa',
     definition: 'Un dia clarament més actiu del que és habitual en tu, el dia anterior',
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
-    color: '#34C759', // same icon and colour as the "Activitat física" question of the check-in
+    color: Pastel.green, // same icon and colour as the "Activitat física" question of the check-in
   },
 };
 
@@ -238,14 +239,14 @@ export const PRESENT: Record<FactorId, (e: HighFatigueEpisode) => boolean> = {
  * has no interval, so there is no "Efecte no clar"; a negative push lowers the expected fatigue.
  */
 export function contributionStrength(points: number): { label: string; color: string } {
-  if (points < 0) return { label: 'Redueix la fatiga', color: '#34C759' };
+  if (points < 0) return { label: 'Redueix la fatiga', color: Pastel.green };
   return strengthOf({ effect: points, low: points, high: points });
 }
 
 export function strengthOf(factor: Pick<TriggerFactor, 'effect' | 'low' | 'high'>): { label: string; color: string } {
-  if (factor.low <= 0 && factor.high >= 0) return { label: 'Efecte no clar', color: '#8E8E93' };
-  if (factor.effect < 0) return { label: 'Et sol ajudar', color: '#34C759' };
-  if (factor.effect >= 1.5) return { label: 'Efecte fort', color: '#FF3B30' };
-  if (factor.effect >= 0.8) return { label: 'Efecte moderat', color: '#FF9500' };
-  return { label: 'Efecte lleu', color: '#FFCC00' };
+  if (factor.low <= 0 && factor.high >= 0) return { label: 'Efecte no clar', color: Pastel.gray };
+  if (factor.effect < 0) return { label: 'Et sol ajudar', color: Pastel.green };
+  if (factor.effect >= 1.5) return { label: 'Efecte fort', color: Pastel.red };
+  if (factor.effect >= 0.8) return { label: 'Efecte moderat', color: Pastel.orange };
+  return { label: 'Efecte lleu', color: Pastel.yellow };
 }

@@ -9,7 +9,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { DateField } from '@/components/date-field';
 import { ExpenseSheet } from '@/components/expense-sheet';
 import { Button, Card, IconTile, Label, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Radius, Spacing, Tints, Type } from '@/constants/theme';
+import { Colors, Fonts, Ink, Radius, Spacing, Tints, Type } from '@/constants/theme';
 import {
   CATEGORY_INFO,
   EMPTY_COST_DATA,
@@ -69,7 +69,7 @@ export default function CostScreen() {
         <View style={styles.exampleBanner}>
           <Text style={[Type.subheadline, { flex: 1 }]}>Estàs veient un exemple amb imports inventats.</Text>
           <Pressable onPress={() => updateCost(() => EMPTY_COST_DATA)} hitSlop={8}>
-            <Text style={[Type.subheadline, { color: Colors.blue, fontWeight: '600' }]}>Comença de zero</Text>
+            <Text style={[Type.subheadline, { color: Ink.blue, fontWeight: '600' }]}>Comença de zero</Text>
           </Pressable>
         </View>
       ) : null}
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   expenseRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   moneyInput: {
     ...Type.body,
-    color: Colors.blue,
+    color: Ink.blue,
     textAlign: 'right',
     width: 84,
     paddingVertical: 4,

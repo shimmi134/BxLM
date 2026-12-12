@@ -10,7 +10,7 @@ import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 
 import { SlidingSegmented } from '@/components/sliding-segmented';
 import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
+import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import {
   FACTOR_TIPS,
   strengthOf,
@@ -96,7 +96,7 @@ export default function TriggersScreen() {
           <View style={styles.kpis}>
             <Kpi value={`${report.daysLogged}`} label="dies registrats" />
             <Kpi value={report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'} label="fatiga mitjana" />
-            <Kpi value={`${report.episodes.length}`} label="dies de fatiga alta" color={Colors.red} />
+            <Kpi value={`${report.episodes.length}`} label="dies de fatiga alta" color={Ink.red} />
           </View>
           <Timeline report={report} />
         </Card>
@@ -176,7 +176,7 @@ function Kpi({ value, label, color = Colors.label }: { value: string; label: str
  */
 function FactorRow({ factor }: { factor: TriggerFactor }) {
   const s = strengthOf(factor);
-  const textColor = s.color === '#FFCC00' ? '#8A6D00' : s.color;
+  const textColor = inkOf(s.color);
   return (
     <View style={styles.factor}>
       <View style={styles.factorIcon}>
@@ -187,7 +187,7 @@ function FactorRow({ factor }: { factor: TriggerFactor }) {
         <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{FACTOR_TIPS[factor.id]}</Text>
       </View>
       <View style={styles.factorRight}>
-        <View style={[styles.strengthTag, { backgroundColor: `${s.color}22` }]}>
+        <View style={[styles.strengthTag, { backgroundColor: withAlpha(s.color, 0.35) }]}>
           <Text style={[styles.strengthText, { color: textColor }]}>{s.label}</Text>
         </View>
         <Text style={styles.points}>{`${formatSigned(factor.effect)} punts`}</Text>
@@ -229,7 +229,7 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
       </View>
       <View style={styles.chips}>
         {present.length ? (
-          present.map((f) => <Badge key={f.id} label={f.name} color={f.color === '#FFCC00' ? '#A07C00' : f.color} tint={`${f.color}1F`} />)
+          present.map((f) => <Badge key={f.id} label={f.name} color={f.color} />)
         ) : (
           <Label>Cap factor conegut</Label>
         )}
@@ -242,7 +242,7 @@ function Condition({ label, value, flagged }: { label: string; value: string; fl
   return (
     <View style={styles.condition}>
       <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>{label}</Text>
-      <Text style={[Type.subheadline, { fontWeight: '600', fontVariant: ['tabular-nums'] }, flagged && { color: Colors.red }]}>
+      <Text style={[Type.subheadline, { fontWeight: '600', fontVariant: ['tabular-nums'] }, flagged && { color: Ink.red }]}>
         {value}
       </Text>
     </View>
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   episode: { paddingHorizontal: Spacing.lg, paddingVertical: 14, gap: Spacing.sm },
   episodeTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   fatiguePill: { backgroundColor: Colors.red, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
-  fatiguePillText: { ...Type.subheadline, color: '#FFFFFF', fontWeight: '700', fontVariant: ['tabular-nums'] },
+  fatiguePillText: { ...Type.subheadline, color: Ink.red, fontWeight: '700', fontVariant: ['tabular-nums'] },
   conditions: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.sm },
   condition: { width: '33.333%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

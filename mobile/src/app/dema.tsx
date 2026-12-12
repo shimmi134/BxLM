@@ -10,7 +10,7 @@ import Svg, { Line } from 'react-native-svg';
 
 import { FatigueRing } from '@/components/fatigue-ring';
 import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Spacing, Tints, Type, fatigueColor, fatigueLabel } from '@/constants/theme';
+import { Colors, Fonts, Spacing, Tints, Type, fatigueColor, fatigueLabel, inkOf, withAlpha } from '@/constants/theme';
 import { contributionStrength, type FatigueForecast, type ForecastReason } from '@/data/factors';
 import { addDays, dayKey, startOfDay, weekdayInitial } from '@/lib/dates';
 import { CONFIDENCE_DAYS, getForecast, getUsualFatigue } from '@/lib/forecast';
@@ -74,7 +74,7 @@ export default function TomorrowScreen() {
             <SFIcon icon={{ ios: 'person.fill', android: 'person', web: 'person' }} size={18} color={Colors.orange} />
           </View>
           <Text style={[Type.body, { flex: 1 }]}>La teva fatiga habitual</Text>
-          <Text style={[styles.usualValue, { color: fatigueColor(usual.usual) }]}>{formatNumber(usual.usual, 1)}</Text>
+          <Text style={[styles.usualValue, { color: inkOf(fatigueColor(usual.usual)) }]}>{formatNumber(usual.usual, 1)}</Text>
           <Label>/10</Label>
         </Card>
       </Section>
@@ -93,7 +93,7 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
       <Card style={styles.hero}>
         <Text style={[Type.subheadline, styles.heroEyebrow]}>FATIGA ESPERADA</Text>
         <FatigueRing value={forecast.expected} />
-        <Text style={[Type.title2, { color, textAlign: 'center' }]}>Fatiga {fatigueLabel(forecast.expected)}</Text>
+        <Text style={[Type.title2, { color: inkOf(color), textAlign: 'center' }]}>Fatiga {fatigueLabel(forecast.expected)}</Text>
       </Card>
 
       {/* Two small cards side by side, under the expected fatigue */}
@@ -135,7 +135,7 @@ function ReasonBullet({ reason }: { reason: ForecastReason }) {
       : reason.status === 'unclear'
         ? { label: 'Efecte no clar', color: Colors.gray }
         : { label: 'Sense efecte avui', color: Colors.gray };
-  const textColor = strength.color === '#FFCC00' ? '#8A6D00' : strength.color;
+  const textColor = inkOf(strength.color);
   return (
     <View style={styles.bullet}>
       <View style={[styles.bulletIcon, none && { opacity: 0.45 }]}>
@@ -149,7 +149,7 @@ function ReasonBullet({ reason }: { reason: ForecastReason }) {
         {none ? (
           <Text style={[styles.strengthText, { color: Colors.secondaryLabel, paddingVertical: 2 }]}>{strength.label}</Text>
         ) : (
-          <View style={[styles.strengthTag, { backgroundColor: `${strength.color}22` }]}>
+          <View style={[styles.strengthTag, { backgroundColor: withAlpha(strength.color, 0.35) }]}>
             <Text style={[styles.strengthText, { color: textColor }]}>{strength.label}</Text>
           </View>
         )}
@@ -177,7 +177,7 @@ function RangeBar({ low, high, expected }: { low: number; high: number; expected
   return (
     <View>
       <View style={styles.rangeTrack}>
-        <View style={[styles.rangeBand, { left: pct(low), width: pct(high - low), backgroundColor: `${color}55` }]} />
+        <View style={[styles.rangeBand, { left: pct(low), width: pct(high - low), backgroundColor: withAlpha(color, 0.45) }]} />
         <View style={[styles.rangeMark, { left: pct(expected), backgroundColor: color }]} />
       </View>
       <View style={styles.rangeScale}>

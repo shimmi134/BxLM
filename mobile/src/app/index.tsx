@@ -6,7 +6,7 @@ import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-nativ
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
 import { Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Spacing, Type } from '@/constants/theme';
+import { Colors, Spacing, Type, inkOf } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatTime, timeUntilTomorrow } from '@/lib/dates';
 import { useAppData, type CheckIn } from '@/lib/store';
@@ -182,7 +182,7 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
                 <View style={{ flex: 1, gap: 6 }}>
                   <View style={styles.summaryTop}>
                     <Text style={Type.body}>{q.title}</Text>
-                    <Text style={[Type.headline, { color: q.color }]}>{checkIn[q.field]}/10</Text>
+                    <Text style={[Type.headline, { color: inkOf(q.color) }]}>{checkIn[q.field]}/10</Text>
                   </View>
                   <SegmentedBar value={checkIn[q.field]} color={q.color} />
                 </View>

@@ -12,7 +12,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View, type LayoutChang
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SFIcon } from '@/components/ui';
-import { Colors, Fonts, MaxContentWidth } from '@/constants/theme';
+import { Colors, Fonts, Ink, MaxContentWidth } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
 const TABS: { name: string; href: '/' | '/dema' | '/desencadenants' | '/cost'; label: string; icon: Icon }[] = [
@@ -104,7 +104,7 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref' | 'children'> &
   Pick<ComponentProps<typeof Pressable>, 'ref'> & { icon: Icon; label: string };
 
 function TabButton({ icon, label, isFocused, onPress, ...props }: TabButtonProps) {
-  const color = isFocused ? Colors.blue : '#8E8E93';
+  const color = isFocused ? Ink.blue : '#8E8E93';
   return (
     <Pressable
       {...props}

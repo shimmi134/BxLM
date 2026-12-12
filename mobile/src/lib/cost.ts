@@ -3,6 +3,7 @@
  * its resolution, and what is left out of pocket. The waiting time runs from the application date
  * and the resolution date (or today, if the family is still waiting). See docs/04-hidden-cost.md.
  */
+import { Pastel } from '@/constants/palette';
 import type { Icon } from '@/data/factors';
 import { addDays, addMonths, dayKey, daysBetween, parseDayKey, startOfDay } from '@/lib/dates';
 
@@ -49,27 +50,27 @@ export const CATEGORY_INFO: Record<
 > = {
   fisio: {
     label: 'Fisioteràpia i entrenament',
-    color: '#30B0C7',
+    color: Pastel.teal,
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
   },
   transport: {
     label: 'Desplaçaments',
-    color: '#007AFF',
+    color: Pastel.blue,
     icon: { ios: 'car.fill', android: 'directions_car', web: 'directions_car' },
   },
   material: {
     label: 'Adaptacions i material',
-    color: '#AF52DE',
+    color: Pastel.purple,
     icon: { ios: 'wrench.and.screwdriver.fill', android: 'build', web: 'build' },
   },
   cura: {
     label: 'Cura i assistència',
-    color: '#FF2D55',
+    color: Pastel.pink,
     icon: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
   },
   altres: {
     label: 'Altres',
-    color: '#8E8E93',
+    color: Pastel.gray,
     icon: { ios: 'ellipsis.circle.fill', android: 'more_horiz', web: 'more_horiz' },
   },
 };

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Card, Row, Section, SFIcon } from '@/components/ui';
-import { Colors, Spacing, Tints, Type } from '@/constants/theme';
+import { Colors, Ink, Spacing, Tints, Type } from '@/constants/theme';
 
 export function SafetyCard() {
   const [open, setOpen] = useState(false);
@@ -28,7 +28,7 @@ export function SafetyCard() {
                 size={20}
                 color={Colors.red}
               />
-              <Text style={[Type.headline, { color: Colors.red }]}>Parla amb el teu equip clínic</Text>
+              <Text style={[Type.headline, { color: Ink.red }]}>Parla amb el teu equip clínic</Text>
             </View>
             <Text style={Type.subheadline}>
               Pot no ser un pseudobrot. Un brot (símptomes nous o que duren més de 24 h) o una infecció necessiten

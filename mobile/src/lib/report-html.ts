@@ -2,6 +2,7 @@
  * Builds the printable HTML (A4) of the triggers report for the clinical team.
  * The same HTML is turned into a PDF by expo-print (iOS/Android) or printed from the browser (web).
  */
+import { inkOf, withAlpha } from '@/constants/palette';
 import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
 import { formatFullDate, formatShortDate } from '@/lib/dates';
 import { formatNumber, formatSigned } from '@/lib/format';
@@ -108,7 +109,7 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
   const present = factors.filter((f) => f.presentOn(e));
   const is = (id: string) => present.some((f) => f.id === id);
   const chips = present
-    .map((f) => `<span class="chip" style="background:${f.color}1F;color:${f.color}">${esc(f.name)}</span>`)
+    .map((f) => `<span class="chip" style="background:${withAlpha(f.color, 0.35)};color:${inkOf(f.color)}">${esc(f.name)}</span>`)
     .join(' ');
   return `<tr>
     <td class="date">${WEEKDAY_SHORT[e.date.getDay()]} ${esc(formatShortDate(e.date))}</td>
@@ -135,11 +136,11 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
       const count = report.episodes.filter((e) => f.presentOn(e)).length;
       return `<tr>
         <td><div class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</div><div class="muted small">${esc(f.definition)}</div></td>
-        <td class="num"><b style="color:${s.color === '#FFCC00' ? '#B28F00' : s.color}">${formatSigned(f.effect)}</b></td>
+        <td class="num"><b style="color:${inkOf(s.color)}">${formatSigned(f.effect)}</b></td>
         <td>${effectBar(f)}</td>
         <td class="num"><b>${count}</b> de ${n}<div class="ebar"><span style="width:${(count / Math.max(1, n)) * 100}%;background:${f.color}"></span></div></td>
         <td class="num">${f.daysObserved}</td>
-        <td><span class="tag" style="background:${s.color}22;color:${s.color === '#FFCC00' ? '#8A6D00' : s.color}">${s.label}</span></td>
+        <td><span class="tag" style="background:${withAlpha(s.color, 0.35)};color:${inkOf(s.color)}">${s.label}</span></td>
       </tr>`;
     })
     .join('');

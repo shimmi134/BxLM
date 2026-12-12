@@ -17,6 +17,7 @@ import {
   type TriggerFactor,
   type TriggersReport,
 } from '@/data/factors';
+import { Pastel } from '@/constants/palette';
 import weightsJson from '@/data/weights-population.json';
 import { addDays, dayKey, parseDayKey, startOfDay } from '@/lib/dates';
 import {
@@ -99,10 +100,10 @@ const TEMP_CHANGE_SUDDEN = 5;
 
 /** Icons and colours of the daily check-in questions (screen "Avui"), so each input looks the same everywhere. */
 const CHECK_IN_LOOK = {
-  fatigue: { icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' }, color: '#FF9500' },
-  stress: { icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' }, color: '#AF52DE' },
-  sleep: { icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' }, color: '#5856D6' },
-  activity: { icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }, color: '#34C759' },
+  fatigue: { icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' }, color: Pastel.orange },
+  stress: { icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' }, color: Pastel.purple },
+  sleep: { icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' }, color: Pastel.indigo },
+  activity: { icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }, color: Pastel.green },
 } as const;
 
 /** The person's usual fatigue today (the forecast's starting point) and how many days they have logged. */
@@ -231,7 +232,7 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
       contribution: round1(rest),
       status: 'effect',
       icon: { ios: 'ellipsis.circle', android: 'more_horiz', web: 'more_horiz' },
-      color: '#8E8E93',
+      color: Pastel.gray,
     });
   }
   // Most influential first (largest push up or down on this forecast); factors with no effect today go last.

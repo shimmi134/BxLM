@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { IconTile, useScrollLock } from '@/components/ui';
-import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
+import { Colors, Fonts, Spacing, Type, inkOf } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
 export function ScaleQuestion({
@@ -36,7 +36,7 @@ export function ScaleQuestion({
           <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{question}</Text>
         </View>
         <Text
-          style={[styles.value, { color: answered ? color : Colors.tertiaryLabel }]}
+          style={[styles.value, { color: answered ? inkOf(color) : Colors.tertiaryLabel }]}
           accessibilityLabel={answered ? `${title}: ${value} de 10` : `${title}: sense resposta`}>
           {answered ? value : '–'}
           <Text style={styles.valueMax}>/10</Text>
