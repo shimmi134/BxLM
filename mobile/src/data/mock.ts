@@ -55,13 +55,13 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
   },
   sleep: {
     name: 'Son de mala qualitat',
-    definition: `Qualitat del son de ${THRESHOLDS.poorSleep}/10 o menys la nit anterior`,
+    definition: `Qualitat del son de ${THRESHOLDS.poorSleep}/10 o menys al registre del dia anterior`,
     icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' },
     color: '#5856D6',
   },
   stress: {
     name: 'Estrès alt',
-    definition: `Estrès de ${THRESHOLDS.highStress}/10 o més`,
+    definition: `Estrès de ${THRESHOLDS.highStress}/10 o més el dia anterior`,
     icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
     color: '#AF52DE',
   },
@@ -201,10 +201,12 @@ export type HighFatigueEpisode = {
   tMin: number;
   /** Change of max temperature vs the day before (°C). */
   tMaxDelta: number;
-  /** Sleep quality the night before (0–10). */
-  sleep: number;
-  stress: number;
-  /** Physical activity the day before (0–10). */
+  /**
+   * Personal data from the check-in of the day before (0–10), because the forecast for a day uses the
+   * forecast temperature of that day plus what the person logged the previous day.
+   */
+  sleepPrev: number;
+  stressPrev: number;
   activityPrev: number;
 };
 
@@ -241,8 +243,8 @@ const PRESENT: Record<FactorId, (e: HighFatigueEpisode) => boolean> = {
   'temp-change': (e) => Math.abs(e.tMaxDelta) >= THRESHOLDS.tempChange,
   heat: (e) => e.tMax >= THRESHOLDS.heatTMax,
   cold: (e) => e.tMin <= THRESHOLDS.coldTMin,
-  sleep: (e) => e.sleep <= THRESHOLDS.poorSleep,
-  stress: (e) => e.stress >= THRESHOLDS.highStress,
+  sleep: (e) => e.sleepPrev <= THRESHOLDS.poorSleep,
+  stress: (e) => e.stressPrev >= THRESHOLDS.highStress,
   activity: (e) => e.activityPrev >= THRESHOLDS.highActivity,
 };
 
@@ -253,7 +255,7 @@ const FACTORS: TriggerFactor[] = (Object.keys(FACTOR_INFO) as FactorId[]).map((i
   presentOn: PRESENT[id],
 }));
 
-/** [days ago, fatigue, tMax, tMin, ΔtMax, sleep, stress, activity the day before] */
+/** [days ago, fatigue, tMax, tMin, ΔtMax that day; sleep, stress, activity logged the day before] */
 const EPISODE_ROWS: [number, number, number, number, number, number, number, number][] = [
   [86, 8, 31, 21, 6, 4, 6, 5],
   [80, 7, 29, 19, 5, 6, 8, 2],
@@ -283,14 +285,14 @@ export function getTriggersReport(today: Date = new Date()): TriggersReport {
   const rand = seeded(42);
 
   const episodes: HighFatigueEpisode[] = EPISODE_ROWS.map(
-    ([ago, fatigue, tMax, tMin, tMaxDelta, sleep, stress, activityPrev]) => ({
+    ([ago, fatigue, tMax, tMin, tMaxDelta, sleepPrev, stressPrev, activityPrev]) => ({
       date: addDays(end, -ago),
       fatigue,
       tMax,
       tMin,
       tMaxDelta,
-      sleep,
-      stress,
+      sleepPrev,
+      stressPrev,
       activityPrev,
     }),
   );

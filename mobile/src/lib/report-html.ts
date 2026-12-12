@@ -39,18 +39,14 @@ function timelineSvg(report: TriggersReport): string {
   const W = 680;
   const H = 170;
   const padL = 26;
-  const padR = 34;
+  const padR = 8;
   const padT = 10;
   const padB = 22;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const n = report.daily.length;
   const step = plotW / n;
-  const temps = report.daily.map((d) => d.tMax);
-  const tMin = Math.floor(Math.min(...temps) / 5) * 5;
-  const tMaxV = Math.ceil(Math.max(...temps) / 5) * 5;
   const yF = (v: number) => padT + plotH - (v / 10) * plotH;
-  const yT = (v: number) => padT + plotH - ((v - tMin) / (tMaxV - tMin)) * plotH;
 
   const parts: string[] = [];
   // Grid and left axis (fatigue)
@@ -59,12 +55,6 @@ function timelineSvg(report: TriggersReport): string {
     parts.push(
       `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="${g === report.threshold ? '#FF3B30' : '#E5E5EA'}" stroke-width="${g === report.threshold ? 0.8 : 0.6}" ${g === report.threshold ? 'stroke-dasharray="3 3"' : ''}/>`,
       `<text x="${padL - 6}" y="${y + 3}" font-size="8" text-anchor="end" fill="#8E8E93">${g}</text>`,
-    );
-  }
-  // Right axis (temperature)
-  for (const t of [tMin, (tMin + tMaxV) / 2, tMaxV]) {
-    parts.push(
-      `<text x="${W - padR + 6}" y="${yT(t) + 3}" font-size="8" fill="#FF9500">${formatNumber(t)} °C</text>`,
     );
   }
   // Bars
@@ -77,11 +67,6 @@ function timelineSvg(report: TriggersReport): string {
       `<rect x="${x.toFixed(1)}" y="${yF(d.fatigue).toFixed(1)}" width="${w.toFixed(1)}" height="${(plotH - (yF(d.fatigue) - padT)).toFixed(1)}" rx="1" fill="${high ? '#FF3B30' : '#C7C7CC'}"/>`,
     );
   });
-  // Temperature line
-  const points = report.daily
-    .map((d, i) => `${(padL + i * step + step / 2).toFixed(1)},${yT(d.tMax).toFixed(1)}`)
-    .join(' ');
-  parts.push(`<polyline points="${points}" fill="none" stroke="#FF9500" stroke-width="1.4" stroke-linejoin="round"/>`);
   // X labels: first day of each month + period edges
   report.daily.forEach((d, i) => {
     if (d.date.getDate() === 1 || i === 0) {
@@ -95,7 +80,7 @@ function timelineSvg(report: TriggersReport): string {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">${parts.join('')}</svg>`;
 }
 
-/** Diverging bar from −1.5 to +2.5 points with the uncertainty interval as a whisker. */
+/** Bar from −1.5 to +2.5 points showing the factor's average effect (the grey tick is zero). */
 function effectBar(f: TriggerFactor): string {
   const lo = -1.5;
   const hi = 2.5;
@@ -109,9 +94,6 @@ function effectBar(f: TriggerFactor): string {
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">
     <rect x="0" y="6" width="${W}" height="6" rx="3" fill="#F2F2F7"/>
     <rect x="${barX.toFixed(1)}" y="5" width="${barW.toFixed(1)}" height="8" rx="2" fill="${color}"/>
-    <line x1="${x(f.low).toFixed(1)}" x2="${x(f.high).toFixed(1)}" y1="9" y2="9" stroke="#1C1C1E" stroke-width="1"/>
-    <line x1="${x(f.low).toFixed(1)}" x2="${x(f.low).toFixed(1)}" y1="5" y2="13" stroke="#1C1C1E" stroke-width="1"/>
-    <line x1="${x(f.high).toFixed(1)}" x2="${x(f.high).toFixed(1)}" y1="5" y2="13" stroke="#1C1C1E" stroke-width="1"/>
     <line x1="${zero.toFixed(1)}" x2="${zero.toFixed(1)}" y1="1" y2="17" stroke="#8E8E93" stroke-width="0.8"/>
   </svg>`;
 }
@@ -131,8 +113,8 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
     <td class="num"><span class="fat">${e.fatigue}</span></td>
     ${cell(`${e.tMax} °C <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`, is('heat') || is('temp-change'))}
     ${cell(`${e.tMin} °C`, is('cold'))}
-    ${cell(`${e.sleep}/10`, is('sleep'))}
-    ${cell(`${e.stress}/10`, is('stress'))}
+    ${cell(`${e.sleepPrev}/10`, is('sleep'))}
+    ${cell(`${e.stressPrev}/10`, is('stress'))}
     ${cell(`${e.activityPrev}/10`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;
@@ -149,7 +131,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
       const count = report.episodes.filter((e) => f.presentOn(e)).length;
       return `<tr>
         <td><div class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</div><div class="muted small">${esc(f.definition)}</div></td>
-        <td class="num"><b style="color:${s.color === '#FFCC00' ? '#B28F00' : s.color}">${formatSigned(f.effect)}</b><div class="muted small">${formatSigned(f.low)} a ${formatSigned(f.high)}</div></td>
+        <td class="num"><b style="color:${s.color === '#FFCC00' ? '#B28F00' : s.color}">${formatSigned(f.effect)}</b></td>
         <td>${effectBar(f)}</td>
         <td class="num"><b>${count}</b> de ${n}<div class="ebar"><span style="width:${(count / Math.max(1, n)) * 100}%;background:${f.color}"></span></div></td>
         <td class="num">${f.daysObserved}</td>
@@ -230,13 +212,12 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
 
   <div class="summary">${summarySentence(report)}</div>
 
-  <h2>Evolució de la fatiga i la temperatura màxima</h2>
+  <h2>Evolució de la fatiga</h2>
   <div class="card avoid-break">
     ${timelineSvg(report)}
     <div class="legend">
       <span><i style="background:#C7C7CC"></i>Fatiga diària</span>
       <span><i style="background:#FF3B30"></i>Episodi de fatiga alta</span>
-      <span><i style="background:#FF9500;height:2px;vertical-align:2px"></i>Temperatura màxima (eix dret)</span>
       <span>Els buits són dies sense registre.</span>
     </div>
   </div>
@@ -246,24 +227,24 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
     <thead><tr>
       <th style="width:31%">Factor i definició</th>
       <th>Efecte</th>
-      <th>Efecte i interval (−1,5 a +2,5 punts)</th>
+      <th>Efecte (−1,5 a +2,5 punts)</th>
       <th>Present en episodis</th>
       <th>Dies amb el factor</th>
       <th>Valoració</th>
     </tr></thead>
     <tbody>${factorRows}</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">Efecte: canvi mitjà de la fatiga (punts sobre 10) els dies que el factor és present, respecte dels dies que no ho és, tenint en compte la resta de factors. La línia negra és l'interval d'incertesa: si travessa el zero, l'efecte encara no és clar.</div>
+  <div class="muted small" style="margin-top:4px">Efecte: canvi mitjà de la fatiga (punts sobre 10) els dies que el factor és present, respecte dels dies que no ho és, tenint en compte la resta de factors. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior.</div>
 
   <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
   <table>
     <thead><tr>
       <th>Data</th><th>Fatiga</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
-      <th>Son nit ant.</th><th>Estrès</th><th>Activitat dia ant.</th><th>Factors presents</th>
+      <th>Son dia ant.</th><th>Estrès dia ant.</th><th>Activitat dia ant.</th><th>Factors presents</th>
     </tr></thead>
     <tbody>${report.episodes.map((e) => episodeRow(e, report.factors)).join('')}</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor.</div>
+  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior.</div>
 
   <div class="notes">
     <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>

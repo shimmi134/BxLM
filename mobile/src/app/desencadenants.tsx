@@ -5,7 +5,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Line, Polyline, Rect } from 'react-native-svg';
+import Svg, { Line, Rect } from 'react-native-svg';
 
 import { Badge, Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
@@ -63,7 +63,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Efecte: quants punts puja (o baixa) de mitjana la teva fatiga els dies que hi ha aquest factor. La línia fina és el marge d'incertesa: si travessa el zero, encara no és clar.">
+        footer="Efecte: quants punts puja de mitjana la teva fatiga els dies que hi ha aquest factor. La temperatura és la d'aquell dia; el son, l'estrès i l'activitat són els que vas registrar el dia anterior.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -105,7 +105,6 @@ const EFFECT_MAX = 2.5;
 function FactorRow({ factor, episodes }: { factor: TriggerFactor; episodes: HighFatigueEpisode[] }) {
   const s = strengthOf(factor);
   const count = episodes.filter((e) => factor.presentOn(e)).length;
-  const pos = (v: number) => `${((Math.max(EFFECT_MIN, Math.min(EFFECT_MAX, v)) - EFFECT_MIN) / (EFFECT_MAX - EFFECT_MIN)) * 100}%` as const;
   const zero = ((0 - EFFECT_MIN) / (EFFECT_MAX - EFFECT_MIN)) * 100;
   const end = ((Math.max(EFFECT_MIN, Math.min(EFFECT_MAX, factor.effect)) - EFFECT_MIN) / (EFFECT_MAX - EFFECT_MIN)) * 100;
   const textColor = s.color === '#FFCC00' ? '#A07C00' : s.color;
@@ -129,7 +128,6 @@ function FactorRow({ factor, episodes }: { factor: TriggerFactor; episodes: High
               { left: `${Math.min(zero, end)}%`, width: `${Math.abs(end - zero)}%`, backgroundColor: s.color },
             ]}
           />
-          <View style={[styles.ci, { left: pos(factor.low), width: `${((factor.high - factor.low) / (EFFECT_MAX - EFFECT_MIN)) * 100}%` }]} />
         </View>
 
         <View style={styles.factorMeta}>
@@ -158,8 +156,8 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
       <View style={styles.conditions}>
         <Condition label="Màxima" value={`${e.tMax} °C (${formatSigned(e.tMaxDelta, 0)})`} flagged={has('heat') || has('temp-change')} />
         <Condition label="Mínima" value={`${e.tMin} °C`} flagged={has('cold')} />
-        <Condition label="Son" value={`${e.sleep}/10`} flagged={has('sleep')} />
-        <Condition label="Estrès" value={`${e.stress}/10`} flagged={has('stress')} />
+        <Condition label="Son dia ant." value={`${e.sleepPrev}/10`} flagged={has('sleep')} />
+        <Condition label="Estrès dia ant." value={`${e.stressPrev}/10`} flagged={has('stress')} />
         <Condition label="Activitat dia ant." value={`${e.activityPrev}/10`} flagged={has('activity')} />
       </View>
       <View style={styles.chips}>
@@ -191,11 +189,7 @@ function Timeline({ report }: { report: TriggersReport }) {
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const n = report.daily.length;
   const step = width / n;
-  const temps = report.daily.map((d) => d.tMax);
-  const tLo = Math.min(...temps) - 2;
-  const tHi = Math.max(...temps) + 2;
   const yF = (v: number) => H - (v / 10) * H;
-  const yT = (v: number) => H - ((v - tLo) / (tHi - tLo)) * H;
 
   return (
     <View>
@@ -216,13 +210,6 @@ function Timeline({ report }: { report: TriggersReport }) {
                 />
               ),
             )}
-            <Polyline
-              points={report.daily.map((d, i) => `${i * step + step / 2},${yT(d.tMax)}`).join(' ')}
-              fill="none"
-              stroke={Colors.orange}
-              strokeWidth={1.6}
-              strokeLinejoin="round"
-            />
           </Svg>
         ) : null}
       </View>
@@ -233,16 +220,15 @@ function Timeline({ report }: { report: TriggersReport }) {
       <View style={styles.timelineLegend}>
         <LegendSwatch color="#C7C7CC" label="Fatiga" />
         <LegendSwatch color={Colors.red} label="Fatiga alta" />
-        <LegendSwatch color={Colors.orange} label="Temperatura màxima" line />
       </View>
     </View>
   );
 }
 
-function LegendSwatch({ color, label, line }: { color: string; label: string; line?: boolean }) {
+function LegendSwatch({ color, label }: { color: string; label: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-      <View style={{ width: 10, height: line ? 2 : 10, borderRadius: 2, backgroundColor: color }} />
+      <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: color }} />
       <Label>{label}</Label>
     </View>
   );
@@ -260,7 +246,6 @@ const styles = StyleSheet.create({
   effectRail: { position: 'absolute', left: 0, right: 0, top: 5, height: 6, borderRadius: 3, backgroundColor: Colors.fill },
   zero: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: Colors.tertiaryLabel },
   effectBar: { position: 'absolute', height: 8, borderRadius: 3, top: 4 },
-  ci: { position: 'absolute', height: 2, top: 7, backgroundColor: 'rgba(0,0,0,0.65)', borderRadius: 1 },
   factorMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.sm },
   episode: { paddingHorizontal: Spacing.lg, paddingVertical: 14, gap: Spacing.sm },
   episodeTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
