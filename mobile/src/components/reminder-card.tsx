@@ -1,4 +1,4 @@
-/** "Recordatori" on the Avui tab: turn the daily check-in reminder on or off and choose its time (20:00 by default). */
+/** "Notificacions" in Configuració: turn the daily check-in reminder on or off and choose its time (20:00 by default). */
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
@@ -18,7 +18,7 @@ export function ReminderCard() {
 
   return (
     <Section
-      title="Recordatori"
+      title="Notificacions"
       footer={
         settings.enabled
           ? `Cada dia a les ${formatReminderTime(settings)}, si encara no has fet el registre. La notificació es genera al mòbil.`

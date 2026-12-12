@@ -1,5 +1,6 @@
 /** Shared Apple-style building blocks: screen with large title, grouped cards, rows, buttons, badges. */
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import {
   cloneElement,
@@ -37,6 +38,7 @@ export function Screen({
   title,
   subtitle,
   accessory,
+  leading = <SettingsButton />,
   children,
 }: {
   /** Small uppercase line above the title, e.g. the date. */
@@ -45,6 +47,8 @@ export function Screen({
   subtitle?: string;
   /** Element shown at the right of the title (e.g. a badge). */
   accessory?: ReactNode;
+  /** Button at the top left, above the title: the settings gear unless another one (e.g. `BackButton`) is given. */
+  leading?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -61,6 +65,7 @@ export function Screen({
       ]}>
       <View style={styles.inner}>
         <View style={styles.header}>
+          <View style={styles.leading}>{leading}</View>
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
           <View style={styles.titleRow}>
             <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
@@ -73,6 +78,34 @@ export function Screen({
         <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
       </View>
     </ScrollView>
+  );
+}
+
+/** Gear at the top left of each tab: opens Configuració. */
+export function SettingsButton() {
+  return (
+    <Pressable
+      onPress={() => router.push('/configuracio')}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel="Configuració"
+      style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.5 }]}>
+      <SFIcon icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }} size={24} color={Ink.blue} />
+    </Pressable>
+  );
+}
+
+/** "‹ Enrere" at the top left of a screen opened on top of the tabs (the phone's back button does the same). */
+export function BackButton() {
+  return (
+    <Pressable
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      hitSlop={10}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.5 }]}>
+      <SFIcon icon={{ ios: 'chevron.backward', android: 'arrow_back', web: 'arrow_back' }} size={20} color={Ink.blue} />
+      <Text style={[Type.body, { color: Ink.blue }]}>Enrere</Text>
+    </Pressable>
   );
 }
 
@@ -316,6 +349,8 @@ const styles = StyleSheet.create({
   screenContent: { paddingHorizontal: Spacing.lg, alignItems: 'center' },
   inner: { width: '100%', maxWidth: MaxContentWidth },
   header: { marginBottom: Spacing.xl, paddingHorizontal: Spacing.xs },
+  leading: { flexDirection: 'row', marginBottom: Spacing.xs, minHeight: 28 },
+  topButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', cursor: 'pointer' },
   eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },

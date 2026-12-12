@@ -1,8 +1,7 @@
-import { DefaultTheme, ThemeProvider, router, usePathname } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
 
-import AppTabs from '@/components/app-tabs';
 import { ConsentSheet } from '@/components/consent-sheet';
 import { Colors } from '@/constants/theme';
 import { AppDataProvider, useAppData } from '@/lib/store';
@@ -17,7 +16,11 @@ export default function RootLayout() {
     <ThemeProvider value={theme}>
       <AppDataProvider>
         <StatusBar style="dark" />
-        <AppTabs />
+        {/* The tabs, and Configuració pushed on top of them (the phone's back button returns to the tabs). */}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Colors.background } }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="configuracio" />
+        </Stack>
         <StartScreen />
         <ConsentGate />
       </AppDataProvider>

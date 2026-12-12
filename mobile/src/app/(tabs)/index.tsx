@@ -3,7 +3,7 @@
  * day. A "yes" means a possible relapse: no forecast for tomorrow, the model does not learn from it, and the person is sent
  * to the clinical team (scope rule of the challenge). On Android, the "Dades del rellotge" card connects Health Connect: the
  * watch then suggests the sleep answer (our sleep score) and the activity answer (exertion from heart rate or workouts); the
- * person can change them. The daily reminder is set here too.
+ * person can change them. The daily reminder is set in Configuració (gear at the top left).
  */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
@@ -11,7 +11,6 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 
 import { ConsentSheet } from '@/components/consent-sheet';
 import { HealthCard } from '@/components/health-card';
-import { ReminderCard } from '@/components/reminder-card';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { RelapseAlert } from '@/components/relapse-alert';
 import { VoiceCheckIn } from '@/components/voice-check-in';
@@ -89,7 +88,6 @@ export default function TodayScreen() {
   return (
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
-      <ReminderCard />
       <HealthCard />
       <Section title="Privacitat">
         <Card>
