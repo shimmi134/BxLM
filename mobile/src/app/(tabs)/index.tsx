@@ -130,7 +130,7 @@ function watchHint(field: Field, suggestion: WatchSuggestion): string | undefine
         ? 'entrenaments intensos registrats'
         : `${a.vigorousMin} min intensos + ${a.veryHardMin} molt intensos`;
     const what = a.load ? `${a.load} min d’esforç dur${a.partial ? ' fins ara' : ''} (${detail})` : `cap esforç dur${a.partial ? ' fins ara' : ''}`;
-    return `Del rellotge: ${what}. Caminar no compta. Ho pots canviar.`;
+    return `Del rellotge: ${what}. Ho pots canviar.`;
   }
   return undefined;
 }

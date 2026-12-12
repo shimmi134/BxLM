@@ -21,7 +21,7 @@ const WATCH_ICON: Icon = { ios: 'applewatch', android: 'watch', web: 'watch' };
 const LOOK = {
   sleep: { title: 'Son', icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' }, color: Colors.indigo },
   exertion: {
-    title: 'Esforç dur (caminar no compta)',
+    title: 'Esforç dur',
     icon: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
     color: Colors.green,
   },
