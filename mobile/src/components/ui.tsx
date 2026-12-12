@@ -1,7 +1,15 @@
 /** Shared Apple-style building blocks: screen with large title, grouped cards, rows, buttons, badges. */
 import * as Haptics from 'expo-haptics';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   Platform,
   Pressable,
@@ -20,6 +28,10 @@ import { BottomTabInset, Colors, MaxContentWidth, Radius, Spacing, Tints, Type }
 
 /* ------------------------------ Screen ------------------------------ */
 
+/** Lets a control inside a Screen stop the page from scrolling while it is being dragged (e.g. the check-in sliders). */
+const ScrollLockContext = createContext<(locked: boolean) => void>(() => {});
+export const useScrollLock = () => useContext(ScrollLockContext);
+
 export function Screen({
   eyebrow,
   title,
@@ -36,8 +48,10 @@ export function Screen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const [scrollLocked, setScrollLocked] = useState(false);
   return (
     <ScrollView
+      scrollEnabled={!scrollLocked}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
@@ -55,7 +69,7 @@ export function Screen({
           </View>
           {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
         </View>
-        {children}
+        <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
       </View>
     </ScrollView>
   );

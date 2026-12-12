@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { IconTile } from '@/components/ui';
+import { IconTile, useScrollLock } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
@@ -61,7 +61,8 @@ const INSET = THUMB / 2; // so the thumb fits at 0 and 10
 /**
  * A 0–10 slider for whole numbers: the line is cut into 10 segments, with a gap at every value, and the thumb always rests
  * on a gap. Segments up to the value take the question's colour. Tap or drag anywhere on it; releasing counts as an answer
- * (so leaving it on 5 is possible). Until answered, the thumb waits on 5 and the line is grey.
+ * (so leaving it on 0 is possible). Until answered, the thumb waits on 0 and the line is grey. While a finger is on it,
+ * the page does not scroll, so moving the thumb never scrolls by accident.
  */
 function SegmentedSlider({
   value,
@@ -75,7 +76,8 @@ function SegmentedSlider({
   onChange: (value: number) => void;
 }) {
   const [width, setWidth] = useState(0);
-  const shown = value ?? 5;
+  const shown = value ?? 0;
+  const lockScroll = useScrollLock();
   const answered = value !== null;
   const usable = Math.max(0, width - 2 * INSET);
   const xOf = (v: number) => INSET + (v / STEPS) * usable;
@@ -108,13 +110,18 @@ function SegmentedSlider({
       onMoveShouldSetResponder={() => true}
       onResponderTerminationRequest={() => false}
       onResponderGrant={(e) => {
+        lockScroll(true);
         // Children ignore touches, so locationX is measured from the slider itself.
         origin.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
         set(valueAt(e.nativeEvent.pageX));
       }}
       onResponderMove={(e) => set(valueAt(e.nativeEvent.pageX))}
-      // Releasing also counts as an answer, so leaving the thumb on 5 is possible.
-      onResponderRelease={(e) => onChange(valueAt(e.nativeEvent.pageX))}>
+      // Releasing also counts as an answer, so leaving the thumb on 0 is possible.
+      onResponderRelease={(e) => {
+        lockScroll(false);
+        onChange(valueAt(e.nativeEvent.pageX));
+      }}
+      onResponderTerminate={() => lockScroll(false)}>
       {width > 0 ? (
         <>
           {Array.from({ length: STEPS }, (_, k) => {
