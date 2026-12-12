@@ -1,7 +1,7 @@
 /**
  * Privacy and consent (non-negotiable of the challenge: explicit, granular consent; GDPR Art. 9, health data).
  * Shown full screen on first launch, before anything is asked or sent (the weather waits for it), and again from
- * "Avui" so every choice can be changed later. Personal use is required; the other uses are separate opt-ins.
+ * Configuració so every choice can be changed later. Personal use is required; the other uses are separate opt-ins.
  * In this prototype nothing is shared: the choices are only saved on the device. When reopened it also lets the person change
  * "Mode veu" (asked on its own screen before this one on first launch); that choice is saved with the voice setting, not in
  * `Consent`.
@@ -122,7 +122,7 @@ export function ConsentSheet({
 
             <Section
               title="Què vols compartir?"
-              footer="Ho pots canviar quan vulguis des de la pantalla Avui. En aquest prototip encara no s’envia res a ningú: només es desa la teva elecció.">
+              footer="Ho pots canviar quan vulguis a Configuració (la roda de dalt a la dreta). En aquest prototip encara no s’envia res a ningú: només es desa la teva elecció.">
               <Card>
                 <View style={styles.choice}>
                   <View style={{ flex: 1, gap: 2 }}>

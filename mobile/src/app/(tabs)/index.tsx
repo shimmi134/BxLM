@@ -3,19 +3,17 @@
  * day. A "yes" means a possible relapse: no forecast for tomorrow, the model does not learn from it, and the person is sent
  * to the clinical team (scope rule of the challenge). On Android, the "Dades del rellotge" card connects Health Connect: the
  * watch then suggests the sleep answer (our sleep score) and the activity answer (exertion from heart rate or workouts); the
- * person can change them. The daily reminder is set in Configuració (gear at the top right).
+ * person can change them. The daily reminder, "Mode veu" and privacy are in Configuració (gear at the top right).
  */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ConsentSheet } from '@/components/consent-sheet';
 import { HealthCard } from '@/components/health-card';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { RelapseAlert } from '@/components/relapse-alert';
 import { VoiceCheckIn } from '@/components/voice-check-in';
-import { VoiceModeSetting } from '@/components/voice-mode-setting';
-import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatTime, timeUntilTomorrow } from '@/lib/dates';
@@ -75,8 +73,7 @@ const QUESTIONS: {
 ];
 
 export default function TodayScreen() {
-  const { ready, today, todayCheckIn, consent, saveConsent } = useAppData();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const { ready, today, todayCheckIn } = useAppData();
 
   if (!ready) {
     return (
@@ -90,29 +87,6 @@ export default function TodayScreen() {
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
       <HealthCard />
-      <VoiceModeSetting />
-      <Section title="Privacitat">
-        <Card>
-          <Row
-            icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-            iconColor={Colors.indigo}
-            title="Les teves dades i què comparteixes"
-            chevron
-            onPress={() => setPrivacyOpen(true)}
-          />
-        </Card>
-      </Section>
-      {privacyOpen ? (
-        <ConsentSheet
-          visible
-          initial={consent}
-          onClose={() => setPrivacyOpen(false)}
-          onSave={(next) => {
-            saveConsent(next);
-            setPrivacyOpen(false);
-          }}
-        />
-      ) : null}
     </Screen>
   );
 }
@@ -130,7 +104,7 @@ function watchHint(field: Field, suggestion: WatchSuggestion): string | undefine
         ? 'entrenaments intensos registrats'
         : `${a.vigorousMin} min intensos + ${a.veryHardMin} molt intensos`;
     const what = a.load ? `${a.load} min d’esforç dur${a.partial ? ' fins ara' : ''} (${detail})` : `cap esforç dur${a.partial ? ' fins ara' : ''}`;
-    return `Del rellotge: ${what}. Caminar no compta. Ho pots canviar.`;
+    return `Del rellotge: ${what}. Ho pots canviar.`;
   }
   return undefined;
 }

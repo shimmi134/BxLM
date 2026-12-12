@@ -16,6 +16,8 @@ export type TrendGeometry = {
   decimals: number;
   /** Last point (today), for the end dot. */
   end: { x: number; y: number };
+  /** y of any value on this scale (e.g. the period average). */
+  yOf: (value: number) => number;
 };
 
 /** Line through `values` (one per day, oldest first) inside the box (x, y, width, height). */
@@ -37,5 +39,6 @@ export function trendGeometry(values: number[], x: number, y: number, width: num
     ticks,
     decimals: step < 0.1 ? 2 : step < 1 ? 1 : 0,
     end: { x: xOf(n - 1), y: yOf(values[n - 1] ?? 0) },
+    yOf,
   };
 }
