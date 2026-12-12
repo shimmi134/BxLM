@@ -5,23 +5,24 @@
 import type { SFSymbol } from 'expo-symbols';
 
 import weights from '@/data/weights-population.json';
+import { BAD_DAY_DELTA, isHighFatigueDay } from '@/lib/risk-model';
 
 export type Icon = { ios: SFSymbol; android: string; web: string };
 
-export type FactorId = 'temp-change' | 'heat' | 'cold' | 'sleep' | 'stress' | 'activity';
+export type FactorId = 'fatigue-prev' | 'temp-change' | 'heat' | 'cold' | 'sleep' | 'stress' | 'activity';
 
 /**
- * When a factor counts as "present" on a day (used to flag the conditions of high-fatigue days).
+ * When a factor counts as "present" on a day (used to count days and flag the conditions of high-fatigue days).
  * Heat and cold are the model's own thresholds (heat: Tmax ≥ 25 °C, the meteorological "summer day"; cold: Tmin ≤ 5 °C).
- * The check-in thresholds (sleep, stress, activity; checked on the previous day's check-in) are prototype placeholders ⚠️.
+ * Sleep, stress and activity use the model's own comparison: the previous day's answer is at least `personalZ` standard
+ * deviations away from the person's previous 28 days (worse sleep, more stress, more activity), the same size of change
+ * the effect in "Desencadenants" is given for (EFFECT_REFERENCE = ±1).
  */
 export const THRESHOLDS = {
   heatTMax: weights.heat_threshold_c, // °C, max temperature at or above
   coldTMin: weights.cold_threshold_c, // °C, min temperature at or below
   tempChange: 5, // °C, change of max temperature vs the day before (up or down)
-  poorSleep: 4, // sleep quality at or below (0–10)
-  highStress: 7, // stress at or above (0–10)
-  highActivity: 8, // physical activity at or above (0–10), the day before
+  personalZ: 1, // sleep/stress/activity: standard deviations away from the person's own usual
 } as const;
 
 /**
@@ -29,6 +30,7 @@ export const THRESHOLDS = {
  * Weather in °C; check-in factors in "one clearly different day for you" (one standard deviation of your own answers).
  */
 export const EFFECT_REFERENCE: Record<FactorId, number> = {
+  'fatigue-prev': BAD_DAY_DELTA, // the day before was 1.5 points above usual
   'temp-change': 5,
   heat: 5,
   cold: 5,
@@ -38,6 +40,12 @@ export const EFFECT_REFERENCE: Record<FactorId, number> = {
 };
 
 export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; icon: Icon; color: string }> = {
+  'fatigue-prev': {
+    name: 'Fatiga alta el dia anterior',
+    definition: `El dia anterior la fatiga va ser ${String(BAD_DAY_DELTA).replace('.', ',')} punts per sobre de la teva habitual`,
+    icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
+    color: '#A2845E',
+  },
   'temp-change': {
     name: 'Canvi brusc de temperatura',
     definition: `La màxima canvia ${THRESHOLDS.tempChange} °C respecte del dia anterior`,
@@ -90,6 +98,8 @@ export type TomorrowWeather = {
   tMinTomorrow: number;
   tMaxToday: number;
   tMinToday: number;
+  /** Max/min per day (`YYYY-MM-DD`): the last 14 days, today and tomorrow. Saved so the model can learn. */
+  days: Record<string, { tMax: number; tMin: number }>;
 };
 
 export type ForecastReason = {
@@ -130,6 +140,11 @@ export type FatigueForecast = {
 export type HighFatigueEpisode = {
   date: Date;
   fatigue: number;
+  /** The person's usual fatigue at that date (mean of the previous 28 rated days, or the population value). */
+  usual: number;
+  /** Fatigue logged the day before, and the usual level then (null = not logged). */
+  fatiguePrev: number | null;
+  usualPrev: number | null;
   tMax: number | null;
   tMin: number | null;
   /** Change of max temperature vs the day before (°C). */
@@ -141,6 +156,10 @@ export type HighFatigueEpisode = {
   sleepPrev: number | null;
   stressPrev: number | null;
   activityPrev: number | null;
+  /** The same answers compared with the person's own previous 28 days (standard deviations, as the model sees them). */
+  sleepPrevZ: number | null;
+  stressPrevZ: number | null;
+  activityPrevZ: number | null;
 };
 
 export type TriggerFactor = {
@@ -157,7 +176,7 @@ export type TriggerFactor = {
   presentOn: (episode: HighFatigueEpisode) => boolean;
 };
 
-export type DailyPoint = { date: Date; fatigue: number | null; tMax: number | null };
+export type DailyPoint = { date: Date; fatigue: number | null; tMax: number | null; /** High-fatigue day by the shared rule. */ high: boolean };
 
 export type TriggersReport = {
   patientCode: string;
@@ -166,7 +185,11 @@ export type TriggersReport = {
   daysInPeriod: number;
   daysLogged: number;
   meanFatigue: number;
+  /** High-fatigue day: fatigue ≥ usual + `deltaThreshold` or ≥ `threshold`. */
   threshold: number;
+  deltaThreshold: number;
+  /** True when the report shows the simulated demo patient. */
+  demo: boolean;
   /** Days the personal model has learnt from. */
   daysLearnt: number;
   factors: TriggerFactor[];
@@ -177,12 +200,13 @@ export type TriggersReport = {
 const isNum = (v: number | null): v is number => v !== null && Number.isFinite(v);
 
 export const PRESENT: Record<FactorId, (e: HighFatigueEpisode) => boolean> = {
+  'fatigue-prev': (e) => isNum(e.fatiguePrev) && isNum(e.usualPrev) && isHighFatigueDay(e.fatiguePrev, e.usualPrev),
   'temp-change': (e) => isNum(e.tMaxDelta) && Math.abs(e.tMaxDelta) >= THRESHOLDS.tempChange,
   heat: (e) => isNum(e.tMax) && e.tMax >= THRESHOLDS.heatTMax,
   cold: (e) => isNum(e.tMin) && e.tMin <= THRESHOLDS.coldTMin,
-  sleep: (e) => isNum(e.sleepPrev) && e.sleepPrev <= THRESHOLDS.poorSleep,
-  stress: (e) => isNum(e.stressPrev) && e.stressPrev >= THRESHOLDS.highStress,
-  activity: (e) => isNum(e.activityPrev) && e.activityPrev >= THRESHOLDS.highActivity,
+  sleep: (e) => isNum(e.sleepPrevZ) && e.sleepPrevZ <= -THRESHOLDS.personalZ,
+  stress: (e) => isNum(e.stressPrevZ) && e.stressPrevZ >= THRESHOLDS.personalZ,
+  activity: (e) => isNum(e.activityPrevZ) && e.activityPrevZ >= THRESHOLDS.personalZ,
 };
 
 export function strengthOf(factor: Pick<TriggerFactor, 'effect' | 'low' | 'high'>): { label: string; color: string } {

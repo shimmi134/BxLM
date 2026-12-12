@@ -10,6 +10,7 @@ import { buildDemoPatient } from '@/data/demo-patient';
 import { EMPTY_COST_DATA, type CostData } from '@/lib/cost';
 import { dayKey } from '@/lib/dates';
 import type { DayWeather } from '@/lib/risk-model';
+import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
 export type CheckIn = {
   /** Local day, `YYYY-MM-DD`. One check-in per day. */
@@ -34,8 +35,10 @@ type AppData = {
   /** Check-ins the model and screens use: the person's own, plus the simulated patient's when demo mode is on. */
   checkIns: Record<string, CheckIn>;
   todayCheckIn: CheckIn | undefined;
-  /** Daily max/min temperature per day (`YYYY-MM-DD`), saved when the forecast is fetched, so the model can learn. */
+  /** Daily max/min temperature per day (`YYYY-MM-DD`), saved every time the app fetches the weather, so the model can learn. */
   weatherLog: Record<string, DayWeather>;
+  /** Tomorrow's temperature (Open-Meteo), fetched when the app opens; shared by every screen. */
+  weather: WeatherState & { reload: () => void };
   recordWeather: (days: Record<string, DayWeather>) => void;
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
   demo: boolean;
@@ -70,7 +73,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
         if (rawCheckIns) setCheckIns(JSON.parse(rawCheckIns));
         if (rawCost) setCost({ ...EMPTY_COST_DATA, ...JSON.parse(rawCost) });
-        if (rawWeather) setOwnWeather(JSON.parse(rawWeather));
+        if (rawWeather) setOwnWeather((prev) => ({ ...JSON.parse(rawWeather), ...prev }));
         setDemoState(rawDemo === '1');
       } catch (error) {
         console.warn('Could not read saved data', error);
@@ -128,15 +131,17 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Merges new days into the saved log. Reads what is stored first, so it is safe even if it runs before the initial load.
   const recordWeather = useCallback<AppData['recordWeather']>((days) => {
-    setOwnWeather((prev) => {
-      const next = { ...prev, ...days };
-      AsyncStorage.setItem(WEATHER_KEY, JSON.stringify(next)).catch((error) =>
-        console.warn('Could not save weather', error),
-      );
-      return next;
-    });
+    setOwnWeather((prev) => ({ ...prev, ...days }));
+    AsyncStorage.getItem(WEATHER_KEY)
+      .then((raw) => AsyncStorage.setItem(WEATHER_KEY, JSON.stringify({ ...(raw ? JSON.parse(raw) : {}), ...days })))
+      .catch((error) => console.warn('Could not save weather', error));
   }, []);
+
+  // Fetched when the app opens, whatever screen is shown: the last 14 days, today and tomorrow are saved for the model,
+  // so it learns from every day and not only from the days "Demà" was opened.
+  const weather = useTomorrowWeather(today, recordWeather);
 
   const setDemo = useCallback<AppData['setDemo']>((on) => {
     setDemoState(on);
@@ -163,13 +168,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       submitCheckIn,
       resetTodayCheckIn,
       weatherLog,
+      weather,
       recordWeather,
       demo,
       setDemo,
       cost,
       updateCost,
     }),
-    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, recordWeather, demo, setDemo, cost, updateCost],
+    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, demo, setDemo, cost, updateCost],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;

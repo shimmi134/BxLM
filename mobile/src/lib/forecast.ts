@@ -21,7 +21,10 @@ import { addDays, dayKey, parseDayKey, startOfDay } from '@/lib/dates';
 import { formatNumber } from '@/lib/format';
 import {
   BAD_DAY_ABSOLUTE,
+  BAD_DAY_DELTA,
   buildFeatures,
+  inputZ,
+  isHighFatigueDay,
   learnFromHistory,
   predict,
   usualFatigue,
@@ -39,6 +42,7 @@ const POPULATION = weightsJson as PopulationWeights;
 export type WeatherLog = Record<string, DayWeather>;
 
 const FEATURE_OF: Record<FactorId, FeatureName> = {
+  'fatigue-prev': 'fatigue_today',
   'temp-change': 'temp_change',
   heat: 'heat',
   cold: 'cold',
@@ -227,8 +231,10 @@ export function getTriggersReport(
   weatherLog: WeatherLog,
   today: Date = new Date(),
   patientCode = 'Sense codi',
+  demo = false,
 ): TriggersReport {
-  const state = personalModel(checkIns, weatherLog);
+  const history = toHistory(checkIns);
+  const state = learnFromHistory(POPULATION, history, weatherLog);
   const table = weightTable(state);
   const end = startOfDay(today);
   const start = addDays(end, -(PERIOD_DAYS - 1));
@@ -243,17 +249,27 @@ export function getTriggersReport(
     const ci = checkIns[key];
     const w = weatherLog[key];
     const wPrev = weatherLog[prevKey];
-    daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null });
+    const prev = checkIns[prevKey];
+    // Same high-fatigue rule as the forecast: ≥ usual + 1.5 or ≥ 7, with the usual level the person had at that date.
+    const usual = usualFatigue(state, history, key);
+    daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null, high: ci ? isHighFatigueDay(ci.fatigue, usual) : false });
     if (!ci) continue;
     days.push({
       date,
       fatigue: ci.fatigue,
+      usual,
+      fatiguePrev: prev?.fatigue ?? null,
+      usualPrev: prev ? usualFatigue(state, history, prevKey) : null,
       tMax: w ? Math.round(w.tMax) : null,
       tMin: w ? Math.round(w.tMin) : null,
       tMaxDelta: w && wPrev ? Math.round(w.tMax - wPrev.tMax) : null,
-      sleepPrev: checkIns[prevKey]?.sleep ?? null,
-      stressPrev: checkIns[prevKey]?.stress ?? null,
-      activityPrev: checkIns[prevKey]?.activity ?? null,
+      sleepPrev: prev?.sleep ?? null,
+      stressPrev: prev?.stress ?? null,
+      activityPrev: prev?.activity ?? null,
+      // Same comparison the model makes: the previous day's answer vs the person's own 28 days before it.
+      sleepPrevZ: prev ? inputZ(history, prevKey, 'sleep') : null,
+      stressPrevZ: prev ? inputZ(history, prevKey, 'stress') : null,
+      activityPrevZ: prev ? inputZ(history, prevKey, 'activity') : null,
     });
   }
 
@@ -282,9 +298,11 @@ export function getTriggersReport(
     daysLogged: logged,
     meanFatigue: logged ? days.reduce((s, d) => s + d.fatigue, 0) / logged : 0,
     threshold: BAD_DAY_ABSOLUTE,
+    deltaThreshold: BAD_DAY_DELTA,
+    demo,
     daysLearnt: state.nDays,
     factors,
-    episodes: days.filter((d) => d.fatigue >= BAD_DAY_ABSOLUTE).sort((x, y) => y.date.getTime() - x.date.getTime()),
+    episodes: days.filter((d) => isHighFatigueDay(d.fatigue, d.usual)).sort((x, y) => y.date.getTime() - x.date.getTime()),
     daily,
   };
 }

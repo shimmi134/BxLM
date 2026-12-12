@@ -6,7 +6,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import Svg, { Rect } from 'react-native-svg';
 
 import { Badge, Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
@@ -21,7 +21,7 @@ import { useAppData } from '@/lib/store';
 export default function TriggersScreen() {
   const { checkIns, weatherLog, demo, setDemo, today } = useAppData();
   const report = useMemo(
-    () => getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi'),
+    () => getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi', demo),
     [checkIns, weatherLog, demo, today],
   );
   const [exporting, setExporting] = useState(false);
@@ -51,9 +51,9 @@ export default function TriggersScreen() {
       <Card style={styles.kpis}>
         <Kpi value={`${report.daysLogged}`} label={`dies registrats de ${report.daysInPeriod}`} />
         <View style={styles.kpiDivider} />
-        <Kpi value={formatNumber(report.meanFatigue, 1)} label="fatiga mitjana" />
+        <Kpi value={report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'} label="fatiga mitjana" />
         <View style={styles.kpiDivider} />
-        <Kpi value={`${report.episodes.length}`} label={`dies de fatiga alta (≥ ${report.threshold})`} color={Colors.red} />
+        <Kpi value={`${report.episodes.length}`} label="dies de fatiga alta" color={Colors.red} />
       </Card>
 
       <Button
@@ -72,7 +72,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer={`Efecte: quants punts afegeix el model a la teva fatiga quan hi ha el factor tal com es descriu. La temperatura és la d'aquell dia; el son, l'estrès i l'activitat són els que vas registrar el dia anterior. Els pesos surten d'un estudi amb 58 persones amb EM (ETH Zuric) i s'ajusten amb els teus registres (${report.daysLearnt} dies fins ara). «Efecte no clar» vol dir que encara no hi ha prou dades per saber-ho.`}>
+        footer={`Efecte: quants punts afegeix el model a la teva fatiga quan hi ha el factor tal com es descriu. La temperatura és la d'aquell dia; la fatiga, el son, l'estrès i l'activitat són els que vas registrar el dia anterior. Els pesos surten d'un estudi amb 58 persones amb EM (ETH Zuric) i s'ajusten amb els teus registres (${report.daysLearnt} dies fins ara). «Efecte no clar» vol dir que encara no hi ha prou dades per saber-ho.`}>
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -84,8 +84,8 @@ export default function TriggersScreen() {
       </Section>
 
       <Section
-        title={`Dies de fatiga alta (≥ ${report.threshold}/10)`}
-        footer="En vermell, les condicions que compleixen la definició d'algun factor. Un dia de fatiga alta no és un brot: si tens símptomes nous o que duren més de 24 hores, contacta amb el teu equip clínic.">
+        title="Dies de fatiga alta"
+        footer={`Un dia de fatiga alta és quan arribes a ${report.threshold}/10 o quan puges ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la teva fatiga habitual. En vermell, les condicions que compleixen la definició d'algun factor; el son, l'estrès i l'activitat es comparen amb el que és habitual en tu, com fa el model. Un dia de fatiga alta no és un brot: si tens símptomes nous o que duren més de 24 hores, contacta amb el teu equip clínic.`}>
         <Card>
           {report.episodes.map((e, i) => (
             <View key={e.date.toISOString()}>
@@ -177,12 +177,16 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
   return (
     <View style={styles.episode}>
       <View style={styles.episodeTop}>
-        <Text style={[Type.headline, { flex: 1 }]}>{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={Type.headline}>{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
+          <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>La teva fatiga habitual era {formatNumber(e.usual, 1)}</Text>
+        </View>
         <View style={styles.fatiguePill}>
           <Text style={styles.fatiguePillText}>{e.fatigue}/10</Text>
         </View>
       </View>
       <View style={styles.conditions}>
+        <Condition label="Fatiga dia ant." value={e.fatiguePrev === null ? '—' : `${e.fatiguePrev}/10`} flagged={has('fatigue-prev')} />
         <Condition
           label="Màxima"
           value={e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` (${formatSigned(e.tMaxDelta, 0)})`}`}
@@ -229,7 +233,6 @@ function Timeline({ report }: { report: TriggersReport }) {
       <View onLayout={onLayout} style={{ height: H }}>
         {width > 0 ? (
           <Svg width={width} height={H}>
-            <Line x1={0} x2={width} y1={yF(report.threshold)} y2={yF(report.threshold)} stroke={Colors.red} strokeWidth={0.8} strokeDasharray="3 3" />
             {report.daily.map((d, i) =>
               d.fatigue === null ? null : (
                 <Rect
@@ -239,7 +242,7 @@ function Timeline({ report }: { report: TriggersReport }) {
                   width={Math.max(1, step * 0.7)}
                   height={H - yF(d.fatigue)}
                   rx={1}
-                  fill={d.fatigue >= report.threshold ? Colors.red : '#C7C7CC'}
+                  fill={d.high ? Colors.red : '#C7C7CC'}
                 />
               ),
             )}

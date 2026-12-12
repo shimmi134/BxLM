@@ -9,7 +9,7 @@ import { getForecast, getTriggersReport } from '@/lib/forecast';
 
 const today = new Date();
 const todayKey = dayKey(today);
-const weather = { place: 'Barcelona', isDefaultPlace: true, tMaxToday: 27, tMinToday: 19, tMaxTomorrow: 33, tMinTomorrow: 22 };
+const weather = { place: 'Barcelona', isDefaultPlace: true, tMaxToday: 27, tMinToday: 19, tMaxTomorrow: 33, tMinTomorrow: 22, days: {} };
 const { checkIns, weatherLog } = buildDemoPatient(today);
 checkIns[todayKey] = { date: todayKey, fatigue: 6, sleep: 3, stress: 7, activity: 5, submittedAt: today.toISOString() };
 

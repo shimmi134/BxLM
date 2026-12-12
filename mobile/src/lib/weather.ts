@@ -50,13 +50,20 @@ async function getCoarseLocation(): Promise<CoarseLocation> {
   }
 }
 
-/** Max/min temperature for today and tomorrow at the given coordinates (local time zone of the place). */
+/** Days before today that are fetched too, so the model has the temperature of days the app was not opened. */
+const PAST_DAYS = 14;
+
+/**
+ * Max/min temperature for the last PAST_DAYS days, today and tomorrow at the given coordinates (local time zone of the
+ * place). Past days are Open-Meteo's best estimate of what happened; today and tomorrow are forecasts.
+ */
 export async function fetchTemperatures(latitude: number, longitude: number) {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
     daily: 'temperature_2m_max,temperature_2m_min',
     timezone: 'auto',
+    past_days: String(PAST_DAYS),
     forecast_days: '2',
   });
   const response = await fetch(`${FORECAST_URL}?${params.toString()}`);
@@ -64,10 +71,28 @@ export async function fetchTemperatures(latitude: number, longitude: number) {
   const json = (await response.json()) as {
     daily?: { time: string[]; temperature_2m_max: (number | null)[]; temperature_2m_min: (number | null)[] };
   };
+  const time = json.daily?.time ?? [];
   const max = json.daily?.temperature_2m_max ?? [];
   const min = json.daily?.temperature_2m_min ?? [];
-  if (max[0] == null || max[1] == null || min[0] == null || min[1] == null) throw new Error('Falten dades de temperatura');
-  return { tMaxToday: max[0], tMinToday: min[0], tMaxTomorrow: max[1], tMinTomorrow: min[1] };
+  const n = time.length;
+  // The last two days are today and tomorrow.
+  const [iToday, iTomorrow] = [n - 2, n - 1];
+  if (n < 2 || max[iToday] == null || max[iTomorrow] == null || min[iToday] == null || min[iTomorrow] == null) {
+    throw new Error('Falten dades de temperatura');
+  }
+  const days: Record<string, { tMax: number; tMin: number }> = {};
+  time.forEach((day, i) => {
+    const tMax = max[i];
+    const tMin = min[i];
+    if (tMax != null && tMin != null) days[day] = { tMax, tMin };
+  });
+  return {
+    tMaxToday: max[iToday] as number,
+    tMinToday: min[iToday] as number,
+    tMaxTomorrow: max[iTomorrow] as number,
+    tMinTomorrow: min[iTomorrow] as number,
+    days,
+  };
 }
 
 export async function getTomorrowWeather(): Promise<TomorrowWeather> {
@@ -84,7 +109,13 @@ export type WeatherState =
   | { status: 'ready'; weather: TomorrowWeather; error: null }
   | { status: 'error'; weather: null; error: string };
 
-export function useTomorrowWeather(today: string): WeatherState & { reload: () => void } {
+/**
+ * Tomorrow's weather for `today`. `onLoaded` (optional, keep it stable) receives every day's max/min when a fetch succeeds.
+ */
+export function useTomorrowWeather(
+  today: string,
+  onLoaded?: (days: TomorrowWeather['days']) => void,
+): WeatherState & { reload: () => void } {
   const cached = cache && cache.day === today ? cache.weather : null;
   const [state, setState] = useState<WeatherState>(
     cached ? { status: 'ready', weather: cached, error: null } : { status: 'loading', weather: null, error: null },
@@ -97,6 +128,7 @@ export function useTomorrowWeather(today: string): WeatherState & { reload: () =
     getTomorrowWeather()
       .then((weather) => {
         cache = { day: dayKey(), weather };
+        onLoaded?.(weather.days);
         if (!cancelled) setState({ status: 'ready', weather, error: null });
       })
       .catch((error: unknown) => {
@@ -107,7 +139,7 @@ export function useTomorrowWeather(today: string): WeatherState & { reload: () =
     return () => {
       cancelled = true;
     };
-  }, [today, attempt]);
+  }, [today, attempt, onLoaded]);
 
   const reload = useCallback(() => {
     cache = null;

@@ -22,7 +22,7 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 |---|---|---|---|
 | **Avui** | `src/app/index.tsx` | R1 | Daily check-in: fatigue, stress, sleep quality, physical activity (0–10 sliders). **One submission per day**: after sending it shows "Registre d'avui fet" until local midnight. Includes the safety card (new symptoms, fever or > 24 h → clinical team / 112). |
 | **Demà** | `src/app/dema.tsx` | R2 + R3 | Tomorrow's **real** max/min temperature for the person's location (Open-Meteo), expected fatigue from the **personal model**, 80% range, risk of a high-fatigue day, and **why**, step by step: usual level, then each input adds (or takes away) its points, then the result. This week's chart from the person's check-ins. |
-| **Desencadenants** | `src/app/desencadenants.tsx` | R3 | The person's learnt effect of each of the six factors (points; "Efecte no clar" while the 90% interval still crosses zero), how many high-fatigue days it was present on, and every high-fatigue day (≥ 7/10) with its conditions (temperature of that day; sleep, stress and activity from the day before). **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`). With fewer than 14 learning days it offers a simulated demo patient. |
+| **Desencadenants** | `src/app/desencadenants.tsx` | R3 | The person's learnt effect of each of the seven factors (the six agreed ones plus fatigue of the day before; points; "Efecte no clar" while the 90% interval still crosses zero), how many high-fatigue days it was present on, and every high-fatigue day with its conditions (temperature of that day; fatigue, sleep, stress and activity from the day before). A **high-fatigue day** uses the same rule as the forecast everywhere: fatigue ≥ usual + 1.5 or ≥ 7 (`isHighFatigueDay` in `risk-model.ts`). **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`). With fewer than 14 learning days it offers a simulated demo patient. |
 | **Cost** | `src/app/cost.tsx` | R4 | Hidden cost while waiting for dependency benefits: application/resolution dates, expenses (one-off, weekly, monthly), informal-care hours × editable €/h. Shows total, cost per day, days vs 180 (law) and 60 (Pla CURA). |
 
 ## The model
@@ -38,16 +38,20 @@ Tomorrow's fatigue = usual fatigue + Σ weight × input (Bayesian linear regress
 - **Learning:** `learnFromHistory()` rebuilds the person's weights from the stored check-ins + daily temperatures (every pair of
   consecutive check-ins is one learning day). Nothing else is stored.
 - **Files:** `src/lib/risk-model.ts` (maths, no RN imports, checked against Python by `../model/ts/parityCheck.ts`),
-  `src/lib/forecast.ts` (screens' data + Catalan explanations), `src/data/factors.ts` (the six factors, thresholds, types),
+  `src/lib/forecast.ts` (screens' data + Catalan explanations), `src/data/factors.ts` (the factors, thresholds, types),
   `src/data/demo-patient.ts` (simulated patient for demos).
-- **Thresholds** in `THRESHOLDS` (`src/data/factors.ts`): heat/cold come from the model (25 °C / 5 °C). The check-in ones (sleep ≤ 4,
-  stress ≥ 7, activity ≥ 8) only flag conditions on high-fatigue days and are placeholders ⚠️.
+- **When a factor is "present"** (`PRESENT` in `src/data/factors.ts`, used for the day counts and red flags): heat/cold use the
+  model's thresholds (25 °C / 5 °C); sudden change |ΔTmax| ≥ 5 °C; sleep, stress and activity use the model's own comparison
+  (`inputZ` in `risk-model.ts`): the previous day's answer is at least 1 standard deviation from the person's previous 28 days
+  (worse sleep, more stress, more activity), so the counts match the effects shown.
 
 ## Weather
 
 `src/lib/weather.ts` asks for location permission, rounds the coordinates to 2 decimals (≈1 km) and calls
 `https://api.open-meteo.com/v1/forecast?daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2`
-(today + tomorrow; today's max is needed for the sudden-change factor). The Demà screen stores both days' max/min in `weatherLog` so the model can learn from them. No API key. If location is denied it uses Barcelona and
+with `past_days=14` (the last 14 days, today and tomorrow; today's max is needed for the sudden-change factor). The fetch runs when
+the app opens (`useTomorrowWeather` in the store, whatever screen is shown) and every day's max/min is merged into `weatherLog`, so the
+model also has the temperature of days the app was not opened (up to 14 days back). No API key. If location is denied it uses Barcelona and
 says so. The town name comes from reverse geocoding on iOS/Android; on web it shows "la teva zona". Attribution
 "Open-Meteo.com" is shown (CC BY 4.0).
 

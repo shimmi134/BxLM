@@ -20,6 +20,11 @@ export const BAD_DAY_ABSOLUTE = 7; // ...or this absolute level (0–10)
 export const BASELINE_WINDOW_DAYS = 28; // personal baseline = last 28 days with data
 export const MIN_DAYS_FOR_BASELINE = 5; // fewer days of an input -> it counts as "as usual" (contributes 0)
 
+/** A high-fatigue day: at least usual + 1.5 points, or at least 7/10. The same rule as the forecast's risk. */
+export function isHighFatigueDay(fatigue: number, usual: number): boolean {
+  return fatigue >= usual + BAD_DAY_DELTA || fatigue >= BAD_DAY_ABSOLUTE;
+}
+
 export const FEATURE_NAMES = ['fatigue_today', 'sleep', 'activity', 'stress', 'temp_change', 'heat', 'cold'] as const;
 export type FeatureName = (typeof FEATURE_NAMES)[number];
 
@@ -113,6 +118,13 @@ function personalZ(today: number | null | undefined, past: (number | null | unde
 /* ------------------------------------------------------------------ */
 /* Inputs                                                              */
 /* ------------------------------------------------------------------ */
+
+/** How far a check-in input of `date` is from the person's own previous 28 days, in standard deviations: the same value the
+ *  model uses as input. 0 = as usual, or fewer than MIN_DAYS_FOR_BASELINE earlier days with that input. */
+export function inputZ(history: DayRecord[], date: string, field: 'sleep' | 'stress' | 'activity'): number {
+  const day = history.find((d) => d.date === date);
+  return personalZ(day?.[field], recent(history, date).map((d) => d[field]));
+}
 
 /** The person's usual fatigue: mean of the last 28 rated days before `date`, or the population value at the start. */
 export function usualFatigue(state: PersonalState, history: DayRecord[], date: string): number {

@@ -4,30 +4,22 @@
  * the personal model (`lib/forecast.ts` → `lib/risk-model.ts`, docs/07-risk-model.md).
  */
 import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { FatigueRing } from '@/components/fatigue-ring';
 import { Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing, Tints, Type, fatigueColor, fatigueLabel } from '@/constants/theme';
 import type { FatigueForecast, Icon } from '@/data/factors';
-import { addDays, dayKey, formatLongDate, parseDayKey, startOfDay, weekdayInitial } from '@/lib/dates';
+import { addDays, dayKey, formatLongDate, startOfDay, weekdayInitial } from '@/lib/dates';
 import { getForecast } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { useAppData } from '@/lib/store';
-import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
+import type { WeatherState } from '@/lib/weather';
 
 export default function TomorrowScreen() {
-  const { todayCheckIn, checkIns, today, weatherLog, recordWeather, demo } = useAppData();
-  const weather = useTomorrowWeather(today);
-
-  // Keep today's and tomorrow's temperatures: tomorrow the model learns from them.
-  useEffect(() => {
-    const w = weather.weather;
-    if (!w) return;
-    const tomorrow = dayKey(addDays(parseDayKey(today), 1));
-    recordWeather({ [today]: { tMax: w.tMaxToday, tMin: w.tMinToday }, [tomorrow]: { tMax: w.tMaxTomorrow, tMin: w.tMinTomorrow } });
-  }, [weather.weather, today, recordWeather]);
+  // The weather is fetched (and saved for the model) by the app store when the app opens, not by this screen.
+  const { todayCheckIn, checkIns, today, weatherLog, weather, demo } = useAppData();
 
   const forecast = useMemo(
     () => getForecast({ weather: weather.weather, todayKey: today, checkIns, weatherLog }),

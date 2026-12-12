@@ -10,6 +10,16 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: One high-fatigue rule everywhere; previous-day fatigue shown as a factor
+- **Decision:** a high-fatigue day is **fatigue ≥ usual + 1.5 or ≥ 7** in the forecast, the Desencadenants screen, the chart and the PDF
+  (before, the screen and PDF counted only ≥ 7). Fatigue of the day before, already a model input, is shown as a seventh factor in
+  Desencadenants and the PDF. The weather (last 14 days, today, tomorrow) is fetched and saved when the app opens, not only on Demà.
+  Sleep, stress and activity count as present on a day with the model's own comparison (≥ 1 SD from the person's previous 28
+  days), not with fixed cut-offs (≤ 4, ≥ 7, ≥ 8), so the day counts and red flags match the effects.
+- **Why:** the risk % and the list of high-fatigue days must mean the same thing; the doctor should see every input the model uses;
+  days without the app opened were learnt as "no heat, no change".
+- **Agreed by:** Miquel.
+
 ## 2026-12-12: Model inside the Expo app; no 2-day forecast; drop night heart rate
 - **Decision:** the model runs in the app (`mobile/src/lib/risk-model.ts` + `forecast.ts`) and replaces the placeholders `getForecast()` /
   `getTriggersReport()`. Example data now only appears in an opt-in simulated-patient demo mode. **No 2-day forecast** (no signal in the ETH data).
