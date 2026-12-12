@@ -27,7 +27,7 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Decision:** the check-in inputs are z-scores against the person's last 90 days, the same window as the usual fatigue.
 - **Why:** on simulated 2-year patients 90 days gave a lower walk-forward error in every patient with real sleep effects and weights
   closer to the truth, and tied when the person changed how they rate (docs/07-risk-model.md §5e). ⚠️ Simulated, not real patients.
-- **Agreed by:** Miquel. Marc (model author): ⚠️ to confirm.
+- **Agreed by:** Miquel and Marc (model author), 2026-12-12.
 
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
