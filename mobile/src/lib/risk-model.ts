@@ -8,7 +8,7 @@
  *   matter whether they come from the 0–10 sliders or, later, from a watch. Weather inputs are in °C.
  * - Starting weights: population weights learnt from the ETH Zurich MS dataset (`src/data/weights-population.json`, written
  *   by model/train_population.py). Every day with a check-in after a forecast day updates the person's weights (exact
- *   Bayesian update). The state is rebuilt from the stored check-ins and weather (`learnFromHistory`), so nothing extra
+ *   Bayesian update). "Usual" fatigue is the last 90 days without the weather's known effect. The state is rebuilt from the stored check-ins and weather (`learnFromHistory`), so nothing extra
  *   needs to be saved.
  * - Pure TypeScript, no React Native imports: it is checked against the Python reference by model/ts/parityCheck.ts.
  *
@@ -17,7 +17,8 @@
 
 export const BAD_DAY_DELTA = 1.5; // fatigue points above usual
 export const BAD_DAY_ABSOLUTE = 7; // ...or this absolute level (0–10)
-export const BASELINE_WINDOW_DAYS = 28; // personal baseline = last 28 days with data
+export const BASELINE_WINDOW_DAYS = 28; // sleep/stress/activity are compared with the last 28 days with data
+export const USUAL_WINDOW_DAYS = 90; // usual fatigue = mean of the last 90 rated days, without the weather's known effect
 export const MIN_DAYS_FOR_BASELINE = 5; // fewer days of an input -> it counts as "as usual" (contributes 0)
 
 /** A high-fatigue day: at least usual + 1.5 points, or at least 7/10. The same rule as the forecast's risk. */
@@ -97,13 +98,18 @@ function erfc(x: number): number {
   return x >= 0 ? r : 2 - r;
 }
 
-/** Days strictly before `date`, most recent first, within the baseline window. */
-function recent(history: DayRecord[], date: string): DayRecord[] {
+/** Days strictly before `date`, most recent first, within the window. */
+function recent(history: DayRecord[], date: string, window = BASELINE_WINDOW_DAYS): DayRecord[] {
   return history
     .filter((d) => d.date < date)
     .sort((a, b) => (a.date < b.date ? 1 : -1))
-    .slice(0, BASELINE_WINDOW_DAYS);
+    .slice(0, window);
 }
+
+const shiftDay = (key: string, days: number) => {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+};
 
 /** z-score of today's value against the person's own recent values; 0 = as usual or not enough data. */
 function personalZ(today: number | null | undefined, past: (number | null | undefined)[]): number {
@@ -126,11 +132,33 @@ export function inputZ(history: DayRecord[], date: string, field: 'sleep' | 'str
   return personalZ(day?.[field], recent(history, date).map((d) => d[field]));
 }
 
-/** The person's usual fatigue: mean of the last 28 rated days before `date`, or the population value at the start. */
-export function usualFatigue(state: PersonalState, history: DayRecord[], date: string): number {
-  const vals = recent(history, date)
-    .map((d) => d.fatigue)
-    .filter(isNum);
+/** Points the weather of day `date` added to that day's fatigue, according to the person's current weights. */
+function weatherEffect(state: PersonalState, weather: Record<string, DayWeather> | undefined, date: string): number {
+  const w = weather?.[date];
+  if (!w) return 0;
+  const wPrev = weather?.[shiftDay(date, -1)];
+  const at = (f: FeatureName) => state.mean[FEATURE_NAMES.indexOf(f)];
+  return (
+    at('heat') * Math.max(0, w.tMax - state.heatThreshold) +
+    at('cold') * Math.max(0, state.coldThreshold - w.tMin) +
+    (wPrev ? at('temp_change') * Math.abs(w.tMax - wPrev.tMax) : 0)
+  );
+}
+
+/**
+ * The person's usual fatigue: mean of the last 90 rated days before `date`, minus what the weather is already known to have
+ * added on each of those days, or the population value at the start. Without that correction a hot fortnight raises
+ * "usual" and hides the heat effect (checked on simulated patients: the heat weight came out at a third of its true value).
+ */
+export function usualFatigue(
+  state: PersonalState,
+  history: DayRecord[],
+  date: string,
+  weather?: Record<string, DayWeather>,
+): number {
+  const vals = recent(history, date, USUAL_WINDOW_DAYS)
+    .filter((d) => isNum(d.fatigue))
+    .map((d) => (d.fatigue as number) - weatherEffect(state, weather, d.date));
   if (vals.length < MIN_DAYS_FOR_BASELINE) return state.populationUsualFatigue;
   return vals.reduce((s, v) => s + v, 0) / vals.length;
 }
@@ -191,12 +219,6 @@ export function update(state: PersonalState, x: number[], fatigueDelta: number):
   };
 }
 
-const nextDay = (key: string) => {
-  const [y, m, d] = key.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d + 1));
-  return dt.toISOString().slice(0, 10);
-};
-
 /**
  * Rebuild the person's model from what is stored: for every day D with a check-in and a check-in on D+1, learn
  * "inputs of D (and weather of D and D+1) → fatigue of D+1". Deterministic, so there is no extra state to keep in sync.
@@ -210,9 +232,9 @@ export function learnFromHistory(
   const byDate = new Map(history.map((d) => [d.date, d]));
   const days = [...history].sort((a, b) => (a.date < b.date ? -1 : 1));
   for (const today of days) {
-    const tomorrow = byDate.get(nextDay(today.date));
+    const tomorrow = byDate.get(shiftDay(today.date, 1));
     if (!tomorrow || !isNum(tomorrow.fatigue)) continue;
-    const usual = usualFatigue(state, history, today.date);
+    const usual = usualFatigue(state, history, today.date, weather);
     const x = buildFeatures(state, today, today.date, history, usual, weather[today.date], weather[tomorrow.date]);
     state = update(state, x, tomorrow.fatigue - usual);
   }

@@ -26,7 +26,7 @@ function show(title: string, ci: typeof checkIns, log: typeof weatherLog) {
   const rep = getTriggersReport(ci, log, today);
   console.log(`  triggers: ${rep.daysLogged} days logged, ${rep.episodes.length} high-fatigue days`);
   for (const fa of rep.factors) console.log(`    ${fa.name.padEnd(28)} ${fa.effect >= 0 ? '+' : ''}${fa.effect} [${fa.low}, ${fa.high}]  present ${fa.daysObserved} days`);
-  if (Math.abs(sum - f.expected) > 0.15) throw new Error('explanation does not add up');
+  if (Math.abs(sum - f.expected) > 0.001) throw new Error('explanation does not add up');
 }
 
 show('Simulated demo patient (120 days)', checkIns, weatherLog);

@@ -15,8 +15,9 @@ Why this definition:
   of MS days but only 33 of 60 people. The relative rule produces events in 43 people.
 - **Not too rare, not too common:** 12.1% of MS days in the ETH data (about one day in eight).
 - The **absolute ≥ 7** stops someone with high usual fatigue from never getting an alert.
-- **"Usual level"** is the person's mean fatigue. In training it is the leave-one-out mean of their days; in the app it is a rolling mean over the last 28 days,
-  starting from the population mean.
+- **"Usual level"** is the person's mean fatigue. In training it is the leave-one-out mean of their days; in the app it is the mean of the last 90 rated days
+  **minus what the weather is already known to have added on each of them** (the person's current heat, cold and temperature-change weights),
+  starting from the population mean. Without that correction a hot fortnight raised "usual" and hid the heat effect (§5d).
 - ⚠️ The 1.5-point margin is a team design choice, not a validated clinical threshold (we found no MCID for a daily fatigue VAS). It is a single constant
   (`BAD_DAY_DELTA` in `risk_model.py`) and worth asking the mentors about.
 - **Red flags** (new symptoms, symptoms lasting > 24 h, or fever) skip the model and show a "contact your MS team" message (`red_flag_check`).
@@ -126,6 +127,22 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
 - **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
   and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.
 - **Check it matches Python:** `python model/ts/make_parity_fixture.py`, then `npx tsx model/ts/parityCheck.ts` from the repo root.
+
+## 5d. Checks of the app model on simulated patients (2026-12-12)
+Simulated patients with a **known** pattern (persistence 0.3, sleep, stress, and for one of them heat +0.25/°C and temperature change +0.1/°C), seasonal
+temperatures, 8% of days unlogged, noise SD 0.8. The model was learnt with `learnFromHistory`, and for the walk-forward test each day was predicted
+using only the days before it. ⚠️ These are simulations: they show that the code learns and is calibrated, not that real patients behave like this.
+
+| Check | Rolling 28-day usual (first version) | Weather-adjusted 90-day usual (current) |
+|---|---|---|
+| Heat weight learnt after 1 / 2 years (true +0.25) | +0.09 / +0.08 | **+0.23 / +0.20** |
+| Temp-change weight after 1 year (true +0.10) | +0.03 | +0.08 |
+| Non-heat-sensitive patient: heat weight after 2 years (true 0) | −0.01 | 0.00 |
+| Walk-forward, heat-sensitive, 1 year: AUROC / RMSE (as usual: 1.27–1.31) | 0.83 / 1.01 | 0.84 / 0.94 |
+| Mean predicted risk vs real high-fatigue rate (hot days) | n/a | 0.44 vs 0.45 |
+
+Sleep, stress and persistence are recovered in both versions. Rebuilding the model from one year of check-ins takes about 40 ms in Node. The covariance stays
+symmetric and positive after 4 years of data, and extreme inputs (fatigue 10, 45 °C) give finite results.
 
 ## 6. How to run it
 
