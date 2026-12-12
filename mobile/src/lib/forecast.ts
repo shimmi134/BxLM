@@ -1,7 +1,8 @@
 /**
- * Connects the screens to the model: turns the stored check-ins and weather into tomorrow's forecast (screen "Demà")
- * and the triggers report (screen "Desencadenants" + PDF). The maths lives in `risk-model.ts`; this file only adapts
- * data and writes the Catalan explanations.
+ * Connects the screens to the model: turns the stored check-ins, weather and (if connected) Health Connect data into
+ * tomorrow's forecast (screen "Demà") and the triggers report (screen "Desencadenants" + PDF). The maths lives in
+ * `risk-model.ts`; this file only adapts data and writes the Catalan explanations. How watch data becomes model inputs:
+ * `health/model-inputs.ts`.
  */
 import {
   EFFECT_REFERENCE,
@@ -19,6 +20,18 @@ import {
 } from '@/data/factors';
 import weightsJson from '@/data/weights-population.json';
 import { addDays, dayKey, parseDayKey, startOfDay } from '@/lib/dates';
+import {
+  NO_WEARABLE,
+  formatSleepHours,
+  formatSteps,
+  formatWearable,
+  stepsCoverHours,
+  stepsUntil,
+  wearableSources,
+  wearableValue,
+  type HealthSources,
+} from '@/lib/health/model-inputs';
+import { HEALTH_METRICS, type HealthLog, type HealthMetric } from '@/lib/health/types';
 import {
   BAD_DAY_ABSOLUTE,
   BAD_DAY_DELTA,
@@ -64,19 +77,87 @@ const LABEL: Record<FeatureName, string> = {
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const clamp10 = (v: number) => Math.max(0, Math.min(10, v));
 
-function toHistory(checkIns: Record<string, CheckIn>): DayRecord[] {
-  return Object.values(checkIns).map((c) => ({
+/** Watch data for the model, and which metrics take it instead of the check-in sliders. */
+type HealthInput = { log: HealthLog; sources: HealthSources };
+const NO_HEALTH: HealthInput = { log: {}, sources: NO_WEARABLE };
+
+function healthInput(log: HealthLog | undefined, todayKey: string): HealthInput {
+  if (!log || !Object.keys(log).length) return NO_HEALTH;
+  return { log, sources: wearableSources(log, todayKey) };
+}
+
+/**
+ * The model's history: one record per check-in, with sleep, stress and activity from the watch for the metrics that use
+ * it (a day without watch data then counts as "as usual"). Watch days before the first check-in are added without
+ * fatigue, so the watch inputs are compared with the person's usual from the very first check-in. The day just before
+ * the first check-in is left out so that learning days stay pairs of consecutive check-ins (docs/07-risk-model.md §5c).
+ */
+function toHistory(checkIns: Record<string, CheckIn>, health: HealthInput = NO_HEALTH): DayRecord[] {
+  const { log, sources } = health;
+  const records: DayRecord[] = Object.values(checkIns).map((c) => ({
     date: c.date,
     fatigue: c.fatigue,
-    sleep: c.sleep,
-    stress: c.stress,
-    activity: c.activity,
+    sleep: sources.sleep ? wearableValue(log[c.date], 'sleep') : c.sleep,
+    stress: sources.stress ? wearableValue(log[c.date], 'stress') : c.stress,
+    activity: sources.activity ? wearableValue(log[c.date], 'activity') : c.activity,
   }));
+  const watched = HEALTH_METRICS.filter((m) => sources[m]);
+  const first = Object.keys(checkIns).sort()[0];
+  if (!watched.length || !first) return records;
+  const lastBefore = dayKey(addDays(parseDayKey(first), -2));
+  for (const [date, day] of Object.entries(log)) {
+    if (date > lastBefore) continue;
+    const record: DayRecord = { date };
+    for (const m of watched) record[m] = wearableValue(day, m);
+    if (watched.some((m) => record[m] !== null)) records.push(record);
+  }
+  return records;
 }
 
 /** The person's model, learnt from all stored check-ins (cheap: a few hundred 7×7 updates). */
-export function personalModel(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog): PersonalState {
-  return learnFromHistory(POPULATION, toHistory(checkIns), weatherLog);
+export function personalModel(
+  checkIns: Record<string, CheckIn>,
+  weatherLog: WeatherLog,
+  healthLog?: HealthLog,
+  todayKey: string = dayKey(),
+): PersonalState {
+  return learnFromHistory(POPULATION, toHistory(checkIns, healthInput(healthLog, todayKey)), weatherLog);
+}
+
+type InputSource = 'watch' | 'check-in';
+
+/**
+ * Today's sleep, stress and activity, and the history they are compared with. A metric that uses the watch but has no
+ * watch value today falls back to today's slider answer, compared with past slider answers: both are "standard deviations
+ * from your usual", the scale the weights are in (docs/07-risk-model.md §3, "Watch or form"). Today's steps only cover
+ * the day so far, so past days are taken up to the same time.
+ */
+function todayInputs(
+  checkIn: CheckIn,
+  checkIns: Record<string, CheckIn>,
+  health: HealthInput,
+  todayKey: string,
+  history: DayRecord[],
+) {
+  const day = health.log[todayKey];
+  const source = Object.fromEntries(
+    HEALTH_METRICS.map((m) => [m, health.sources[m] && wearableValue(day, m) !== null ? 'watch' : 'check-in']),
+  ) as Record<HealthMetric, InputSource>;
+  const stepsHours = source.activity === 'watch' ? stepsCoverHours(day, todayKey) : 24;
+  const today: Pick<DayRecord, HealthMetric> = {};
+  for (const m of HEALTH_METRICS) today[m] = source[m] === 'watch' ? wearableValue(day, m) : checkIn[m];
+  const past = history.map((d) => {
+    const r: DayRecord = { ...d };
+    for (const m of HEALTH_METRICS) {
+      if (health.sources[m] && source[m] === 'check-in') r[m] = checkIns[d.date]?.[m] ?? null;
+    }
+    if (source.activity === 'watch' && stepsHours < 24) {
+      const steps = stepsUntil(health.log[d.date], stepsHours);
+      r.activity = steps === null ? null : Math.log1p(steps);
+    }
+    return r;
+  });
+  return { today, history: past, source, stepsHours };
 }
 
 /* ------------------------------------------------------------------ */
@@ -88,6 +169,8 @@ export type ForecastInput = {
   todayKey: string;
   checkIns: Record<string, CheckIn>;
   weatherLog: WeatherLog;
+  /** Daily summaries from Health Connect (sleep, steps, HRV), when connected. */
+  healthLog?: HealthLog;
 };
 
 /** Days the personal model must have learnt from for the forecast's confidence to be "mitjana" and "alta". */
@@ -105,17 +188,22 @@ const CHECK_IN_LOOK = {
 } as const;
 
 /** The person's usual fatigue today (the forecast's starting point) and how many days they have logged. */
-export function getUsualFatigue(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog, todayKey: string) {
-  const history = toHistory(checkIns);
+export function getUsualFatigue(
+  checkIns: Record<string, CheckIn>,
+  weatherLog: WeatherLog,
+  todayKey: string,
+  healthLog?: HealthLog,
+) {
+  const history = toHistory(checkIns, healthInput(healthLog, todayKey));
   const state = learnFromHistory(POPULATION, history, weatherLog);
-  return { usual: round1(usualFatigue(state, history, todayKey, weatherLog)), daysOfData: history.length };
+  return { usual: round1(usualFatigue(state, history, todayKey, weatherLog)), daysOfData: Object.keys(checkIns).length };
 }
 
 /**
  * Tomorrow's forecast, or null when the model does not have all its inputs: today's check-in (fatigue, sleep, stress,
  * activity) and today's and tomorrow's temperature. The app never forecasts with missing inputs.
  */
-export function getForecast({ weather, todayKey, checkIns, weatherLog }: ForecastInput): FatigueForecast | null {
+export function getForecast({ weather, todayKey, checkIns, weatherLog, healthLog }: ForecastInput): FatigueForecast | null {
   const checkIn = checkIns[todayKey];
   const tomorrowKey = dayKey(addDays(parseDayKey(todayKey), 1));
   const wToday: DayWeather | undefined = weather ? { tMax: weather.tMaxToday, tMin: weather.tMinToday } : weatherLog[todayKey];
@@ -124,17 +212,13 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     : weatherLog[tomorrowKey];
   if (!checkIn || !wToday || !wTomorrow) return null;
 
-  const history = toHistory(checkIns);
+  const health = healthInput(healthLog, todayKey);
+  const history = toHistory(checkIns, health);
   const state = learnFromHistory(POPULATION, history, weatherLog);
   const usual = usualFatigue(state, history, todayKey, weatherLog);
-  const today: DayRecord = {
-    date: todayKey,
-    fatigue: checkIn.fatigue,
-    sleep: checkIn.sleep,
-    stress: checkIn.stress,
-    activity: checkIn.activity,
-  };
-  const x = buildFeatures(state, today, todayKey, history, usual, wToday, wTomorrow);
+  const inputs = todayInputs(checkIn, checkIns, health, todayKey, history);
+  const today: DayRecord = { date: todayKey, fatigue: checkIn.fatigue, ...inputs.today };
+  const x = buildFeatures(state, today, todayKey, inputs.history, usual, wToday, wTomorrow);
   const p = predict(state, x, usual);
   const weights = weightTable(state);
 
@@ -157,6 +241,14 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   const AS_USUAL_FATIGUE = 0.5;
   const vsUsual = (value: number, band: number, more: string, less: string, same: string) =>
     Math.abs(value) < band ? same : value > 0 ? more : less;
+  // When an input comes from the watch, its measured value follows the words ("· 6 h 40 min").
+  const watchDay = health.log[todayKey];
+  const measured = (m: HealthMetric) => {
+    if (inputs.source[m] !== 'watch' || !watchDay) return '';
+    if (m === 'sleep') return ` · ${formatSleepHours(watchDay.sleepHours!)}`;
+    if (m === 'activity') return ` · ${formatSteps(watchDay.steps!)} passos${inputs.stepsHours < 24 ? ' fins ara' : ''}`;
+    return ` · ${Math.round(watchDay.hrvRmssd!)} ms`;
+  };
 
   add('fatigue_today', Math.abs(v.fatigue_today) >= AS_USUAL_FATIGUE, {
     id: 'fatigue-today',
@@ -173,25 +265,39 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   add('sleep', Math.abs(v.sleep) >= AS_USUAL_Z, {
     id: 'sleep',
     title: 'Son',
-    detail: vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit millor del normal', 'Has dormit pitjor del normal', 'Has dormit com sempre'),
+    detail:
+      inputs.source.sleep === 'watch'
+        ? vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit més del normal', 'Has dormit menys del normal', 'Has dormit com sempre') +
+          measured('sleep')
+        : vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit millor del normal', 'Has dormit pitjor del normal', 'Has dormit com sempre'),
     ...CHECK_IN_LOOK.sleep,
   });
   add('stress', Math.abs(v.stress) >= AS_USUAL_Z, {
     id: 'stress',
     title: 'Estrès',
-    detail: vsUsual(v.stress, AS_USUAL_Z, 'Més estrès del normal', 'Menys estrès del normal', 'Estrès com sempre'),
+    detail:
+      inputs.source.stress === 'watch'
+        ? vsUsual(
+            v.stress,
+            AS_USUAL_Z,
+            'VFC més baixa del normal (més estrès)',
+            'VFC més alta del normal (menys estrès)',
+            'VFC com sempre',
+          ) + measured('stress')
+        : vsUsual(v.stress, AS_USUAL_Z, 'Més estrès del normal', 'Menys estrès del normal', 'Estrès com sempre'),
     ...CHECK_IN_LOOK.stress,
   });
   add('activity', Math.abs(v.activity) >= AS_USUAL_Z, {
     id: 'activity',
     title: 'Activitat física',
-    detail: vsUsual(
-      v.activity,
-      AS_USUAL_Z,
-      'Més activitat física del normal',
-      'Menys activitat física del normal',
-      'Activitat física com sempre',
-    ),
+    detail:
+      vsUsual(
+        v.activity,
+        AS_USUAL_Z,
+        'Més activitat física del normal',
+        'Menys activitat física del normal',
+        'Activitat física com sempre',
+      ) + measured('activity'),
     ...CHECK_IN_LOOK.activity,
   });
   const delta = wTomorrow.tMax - wToday.tMax;
@@ -261,7 +367,7 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     baseline: round1(usual),
     risk: p.risk,
     confidence: state.nDays < CONFIDENCE_DAYS.medium ? 'baixa' : state.nDays < CONFIDENCE_DAYS.high ? 'mitjana' : 'alta',
-    daysOfData: history.length,
+    daysOfData: Object.keys(checkIns).length,
     daysLearnt: state.nDays,
     summary,
     reasons,
@@ -281,6 +387,15 @@ const PERIOD_DAYS: Record<Exclude<ReportPeriod, 'max'>, number> = { '90d': 90, '
 /** Number of days from `start` to `end`, both included. */
 const daysBetween = (start: Date, end: Date) => Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86_400_000) + 1;
 
+/** How the watch inputs of a day are shown in the report, for the metrics that come from the watch. */
+function watchTexts(
+  health: HealthInput,
+  key: string,
+): Pick<HighFatigueEpisode, 'sleepPrevText' | 'stressPrevText' | 'activityPrevText'> {
+  const text = (m: HealthMetric) => (health.sources[m] ? (formatWearable(health.log[key], m) ?? '—') : undefined);
+  return { sleepPrevText: text('sleep'), stressPrevText: text('stress'), activityPrevText: text('activity') };
+}
+
 export function getTriggersReport(
   checkIns: Record<string, CheckIn>,
   weatherLog: WeatherLog,
@@ -288,8 +403,10 @@ export function getTriggersReport(
   patientCode = 'Sense codi',
   demo = false,
   period: ReportPeriod = '90d',
+  healthLog?: HealthLog,
 ): TriggersReport {
-  const history = toHistory(checkIns);
+  const health = healthInput(healthLog, dayKey(today));
+  const history = toHistory(checkIns, health);
   const state = learnFromHistory(POPULATION, history, weatherLog);
   const table = weightTable(state);
   const end = startOfDay(today);
@@ -329,10 +446,12 @@ export function getTriggersReport(
       sleepPrev: prev?.sleep ?? null,
       stressPrev: prev?.stress ?? null,
       activityPrev: prev?.activity ?? null,
-      // Same comparison the model makes: the previous day's answer vs the person's own 28 days before it.
+      // Same comparison the model makes: the previous day's input vs the person's own 28 days before it.
       sleepPrevZ: prev ? inputZ(history, prevKey, 'sleep') : null,
       stressPrevZ: prev ? inputZ(history, prevKey, 'stress') : null,
       activityPrevZ: prev ? inputZ(history, prevKey, 'activity') : null,
+      // Inputs that come from the watch are shown as measured ("6 h 40 min", "VFC 32 ms"), not as the slider answer.
+      ...(prev ? watchTexts(health, prevKey) : {}),
     });
   }
 

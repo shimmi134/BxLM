@@ -1,6 +1,7 @@
 /**
  * App state kept on the device only (AsyncStorage): daily check-ins, the daily temperatures the model learns from,
- * the hidden-cost log, and whether the simulated demo patient is shown. Nothing is sent to any server in this prototype.
+ * the daily sleep/steps/HRV summaries read from Health Connect (Android, if turned on), the hidden-cost log, and whether
+ * the simulated demo patient is shown. Nothing is sent to any server in this prototype.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -9,6 +10,8 @@ import { AppState } from 'react-native';
 import { buildDemoPatient } from '@/data/demo-patient';
 import { EMPTY_COST_DATA, type CostData } from '@/lib/cost';
 import { dayKey } from '@/lib/dates';
+import type { HealthLog } from '@/lib/health/types';
+import { useHealthConnect, type HealthState } from '@/lib/health/use-health';
 import type { DayWeather } from '@/lib/risk-model';
 import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
@@ -40,6 +43,13 @@ type AppData = {
   /** Tomorrow's temperature (Open-Meteo), fetched when the app opens; shared by every screen. */
   weather: WeatherState & { reload: () => void };
   recordWeather: (days: Record<string, DayWeather>) => void;
+  /** Health Connect (Android): connection state, permissions and the daily summaries read from it. */
+  health: HealthState;
+  /**
+   * The watch data the model uses: Health Connect's daily summaries, or nothing in demo mode (the simulated patient has
+   * no watch, and real watch data would hide its pattern).
+   */
+  healthLog: HealthLog;
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
   demo: boolean;
   setDemo: (on: boolean) => void;
@@ -51,6 +61,8 @@ type AppData = {
 };
 
 const AppDataContext = createContext<AppData | null>(null);
+
+const NO_HEALTH_DATA: HealthLog = {};
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -159,6 +171,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [demoData, ownWeather],
   );
 
+  // Read from Health Connect when the app opens and every new day (only if the person turned it on).
+  const health = useHealthConnect(today);
+  const healthLog = demo ? NO_HEALTH_DATA : health.log;
+
   const value = useMemo<AppData>(
     () => ({
       ready,
@@ -170,12 +186,14 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       weatherLog,
       weather,
       recordWeather,
+      health,
+      healthLog,
       demo,
       setDemo,
       cost,
       updateCost,
     }),
-    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, demo, setDemo, cost, updateCost],
+    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, health, healthLog, demo, setDemo, cost, updateCost],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;

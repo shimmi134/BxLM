@@ -1,8 +1,12 @@
-/** Screen 1 · "Avui": the daily check-in (R1). Four 0–10 questions, one submission per day. */
+/**
+ * Screen 1 · "Avui": the daily check-in (R1). Four 0–10 questions, one submission per day. On Android, the
+ * "Dades del rellotge" card connects Health Connect (sleep, steps, HRV) so those inputs can come from the watch.
+ */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
+import { HealthCard } from '@/components/health-card';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
 import { Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
@@ -74,6 +78,7 @@ export default function TodayScreen() {
   return (
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
+      <HealthCard />
       <SafetyCard />
     </Screen>
   );

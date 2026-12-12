@@ -177,6 +177,13 @@ export type HighFatigueEpisode = {
   sleepPrevZ: number | null;
   stressPrevZ: number | null;
   activityPrevZ: number | null;
+  /**
+   * Set when the input comes from the watch (Health Connect) instead of the slider: the measured value of the day
+   * before ("6 h 40 min", "4.230 passos", "VFC 32 ms", or "—" without watch data). Screens show it instead of "x/10".
+   */
+  sleepPrevText?: string;
+  stressPrevText?: string;
+  activityPrevText?: string;
 };
 
 export type TriggerFactor = {

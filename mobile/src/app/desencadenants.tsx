@@ -39,7 +39,7 @@ const PERIOD_TITLE: Record<ReportPeriod, string> = {
 };
 
 export default function TriggersScreen() {
-  const { checkIns, weatherLog, demo, setDemo, today } = useAppData();
+  const { checkIns, weatherLog, demo, setDemo, today, healthLog } = useAppData();
   // `period` moves the picker at once; the report (which re-learns the model, ~0.1 s) follows once the highlight has
   // finished sliding, so the animation is not frozen by the calculation.
   const [period, setPeriod] = useState<ReportPeriod>('90d');
@@ -50,8 +50,16 @@ export default function TriggersScreen() {
   };
   const report = useMemo(
     () =>
-      getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi', demo, reportPeriod),
-    [checkIns, weatherLog, demo, today, reportPeriod],
+      getTriggersReport(
+        checkIns,
+        weatherLog,
+        parseDayKey(today),
+        demo ? 'Pacient simulat' : 'Sense codi',
+        demo,
+        reportPeriod,
+        healthLog,
+      ),
+    [checkIns, weatherLog, demo, today, reportPeriod, healthLog],
   );
   const [exporting, setExporting] = useState(false);
   const factors = useMemo(() => [...report.factors].sort((a, b) => b.effect - a.effect), [report]);
@@ -210,9 +218,9 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
           flagged={has('heat') || has('temp-change')}
         />
         <Condition label="Mínima" value={e.tMin === null ? '—' : `${e.tMin} °C`} flagged={has('cold')} />
-        <Condition label="Son dia ant." value={e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`} flagged={has('sleep')} />
-        <Condition label="Estrès dia ant." value={e.stressPrev === null ? '—' : `${e.stressPrev}/10`} flagged={has('stress')} />
-        <Condition label="Activitat dia ant." value={e.activityPrev === null ? '—' : `${e.activityPrev}/10`} flagged={has('activity')} />
+        <Condition label="Son dia ant." value={e.sleepPrevText ?? (e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`)} flagged={has('sleep')} />
+        <Condition label="Estrès dia ant." value={e.stressPrevText ?? (e.stressPrev === null ? '—' : `${e.stressPrev}/10`)} flagged={has('stress')} />
+        <Condition label="Activitat dia ant." value={e.activityPrevText ?? (e.activityPrev === null ? '—' : `${e.activityPrev}/10`)} flagged={has('activity')} />
       </View>
       <View style={styles.chips}>
         {present.length ? (

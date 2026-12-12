@@ -19,14 +19,17 @@ import { useAppData } from '@/lib/store';
 
 export default function TomorrowScreen() {
   // The weather is fetched (and saved for the model) by the app store when the app opens, not by this screen.
-  const { todayCheckIn, checkIns, today, weatherLog, weather, demo } = useAppData();
+  const { todayCheckIn, checkIns, today, weatherLog, weather, demo, healthLog } = useAppData();
 
   // Null until the model has every input: today's check-in and today's and tomorrow's temperature.
   const forecast = useMemo(
-    () => getForecast({ weather: weather.weather, todayKey: today, checkIns, weatherLog }),
-    [weather.weather, today, checkIns, weatherLog],
+    () => getForecast({ weather: weather.weather, todayKey: today, checkIns, weatherLog, healthLog }),
+    [weather.weather, today, checkIns, weatherLog, healthLog],
   );
-  const usual = useMemo(() => getUsualFatigue(checkIns, weatherLog, today), [checkIns, weatherLog, today]);
+  const usual = useMemo(
+    () => getUsualFatigue(checkIns, weatherLog, today, healthLog),
+    [checkIns, weatherLog, today, healthLog],
+  );
 
   return (
     <Screen title="Demà" accessory={demo ? <ExampleDataBadge /> : undefined}>

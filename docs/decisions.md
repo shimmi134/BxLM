@@ -10,6 +10,18 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Sleep, steps and HRV from Health Connect (Android)
+- **Decision:** on Android the app can read sleep sessions, steps and HRV (RMSSD) from Health Connect (opt-in, read-only, three
+  permissions; `react-native-health-connect` v5). Per input, the watch replaces the check-in slider when it has data on ≥ 5 of the
+  last 28 days; one source per input for the whole history. Model inputs: sleep hours, ln(1 + steps), −ln(RMSSD). If today has no
+  watch value, today's slider answer is used. Today's steps are compared with past days up to the same time. Only daily summaries
+  are stored; demo mode ignores them. The check-in form is unchanged. Details: `mobile/README.md` ("Health Connect").
+- **Why:** R1 asks for effortless capture, and the model was designed for watch inputs (`07-risk-model.md` §3): every input is a
+  z-score against the person's own history, so the population weights apply unchanged.
+- **Alternatives considered:** mixing watch and slider values in one series (no: hours vs 0–10 answers); HealthKit on iOS (not yet);
+  skipping the sleep/stress/activity questions when the watch covers them (possible next step for R1, needs a team decision).
+- **Agreed by:** Guillem (proposal). Rest of the team: pending. ⚠️ Not yet tested on a real Android phone.
+
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
   90 rated days, each minus what heat, cold and temperature change are already known to add for that person. It was a plain
