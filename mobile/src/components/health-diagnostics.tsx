@@ -1,7 +1,7 @@
 /**
- * Test builds only (Android): "what reaches Health Connect on this phone". Reads the last 7 days of sleep, steps,
- * HRV and heart rate, says which app wrote each one, and the mean heart rate while asleep, so the team can check a
- * watch before relying on it. Nothing is stored; the full result can be shared as text (and is printed to Metro).
+ * Test builds only (Android): "what reaches Health Connect on this phone". Reads the last 7 days of sleep, heart rate,
+ * workouts, steps and HRV, says which app wrote each one, our sleep score per night and how much heart rate arrives per
+ * day, so the team can check a watch before relying on it. Nothing is stored; the full result can be shared as text (and is printed to Metro).
  *
  * Shown in development builds and in the EAS `preview` APK (eas.json sets EXPO_PUBLIC_HEALTH_DIAGNOSTICS=1).
  */
@@ -13,7 +13,9 @@ import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatShortDate, formatTime, parseDayKey, weekdayInitial } from '@/lib/dates';
 import { runHealthDiagnostics } from '@/lib/health/health-connect';
+import { MIN_HEART_MINUTES } from '@/lib/health/exertion';
 import { formatSleepHours } from '@/lib/health/model-inputs';
+import { useAppData } from '@/lib/store';
 import type { HealthDiagnostics, HealthTypeCheck } from '@/lib/health/types';
 
 const DAYS = 7;
@@ -43,6 +45,11 @@ const LOOK: Record<HealthTypeCheck['type'], { title: string; icon: Icon; color: 
     color: Colors.purple,
   },
   HeartRate: { title: 'Pols', icon: { ios: 'heart.fill', android: 'favorite', web: 'favorite' }, color: Colors.red },
+  ExerciseSession: {
+    title: 'Entrenaments',
+    icon: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
+    color: Colors.orange,
+  },
 };
 
 type State =
@@ -67,10 +74,27 @@ function describe(check: HealthTypeCheck): string {
     .join(' · ');
 }
 
-/** One-line answer to "does this work with my watch?". */
+/** One-line answers to "does this work with my watch?". */
 function verdicts(result: HealthDiagnostics): string[] {
   const by = (type: HealthTypeCheck['type']) => result.types.find((t) => t.type === type)!;
   const out: string[] = [];
+  const staged = result.nights.filter((n) => n.staged).length;
+  out.push(
+    !result.nights.length
+      ? '✗ No arriba cap nit de son: la pregunta del son no s’omplirà sola.'
+      : staged
+        ? `✓ Arriba el son amb fases (${staged} de ${result.nights.length} nits): puntuació de son completa.`
+        : '~ Arriba el son sense fases: la puntuació només pot fer servir la durada.',
+  );
+  const worn = result.days.filter((d) => d.hrMinutes >= MIN_HEART_MINUTES).length;
+  const trained = result.days.filter((d) => d.exerciseMinutes > 0).length;
+  out.push(
+    worn >= 3
+      ? `✓ Arriba pols tot el dia (${worn} de ${result.days.length} dies amb ≥ 4 h): l’esforç dur es mesura amb el pols.`
+      : trained
+        ? `~ Poc pols durant el dia, però arriben entrenaments (${trained} dies): l’esforç dur es comptarà amb els entrenaments intensos.`
+        : '✗ Ni pols durant el dia ni entrenaments: la pregunta d’activitat no s’omplirà sola.',
+  );
   const hrv = by('HeartRateVariabilityRmssd');
   if (hrv.granted && !hrv.error) {
     out.push(
@@ -79,29 +103,27 @@ function verdicts(result: HealthDiagnostics): string[] {
         : '✗ No arriba cap VFC: amb aquest rellotge, l’estrès vindrà de la barra del registre.',
     );
   }
+  // Heart rate while asleep is the resting heart rate the exertion zones start from.
   const withHr = result.nights.filter((n) => n.bpm !== null).length;
   if (by('HeartRate').granted && result.nights.length) {
     out.push(
       withHr >= 3
-        ? `✓ Hi ha pols durant el son en ${withHr} de ${result.nights.length} nits: la proposta del pols nocturn funcionaria.`
-        : withHr > 0
-          ? `~ Pols durant el son només en ${withHr} de ${result.nights.length} nits: massa poc per fiar-s’hi encara.`
-          : '✗ No arriba pols durant el son: la proposta del pols nocturn no serviria amb aquest rellotge.',
+        ? `✓ Pols durant el son en ${withHr} de ${result.nights.length} nits: dona el pols en repòs per a les zones d’esforç.`
+        : `✗ Pols durant el son en ${withHr} de ${result.nights.length} nits (en calen 3): sense pols en repòs, l’esforç es comptarà amb els entrenaments.`,
     );
-  } else if (!result.nights.length) {
-    out.push('✗ No arriba cap nit de son, així que tampoc es pot calcular el pols nocturn.');
   }
   return out;
 }
 
 export function HealthDiagnosticsSection() {
+  const { health } = useAppData();
   const [state, setState] = useState<State>({ status: 'idle' });
   const running = state.status === 'running';
 
   const run = () => {
     if (running) return;
     setState({ status: 'running' });
-    runHealthDiagnostics(DAYS)
+    runHealthDiagnostics(DAYS, health.age)
       .then((result) => {
         console.log('[Health Connect] diagnòstic', JSON.stringify(result, null, 2));
         setState({ status: 'done', result });
@@ -156,14 +178,14 @@ function Results({ result }: { result: HealthDiagnostics }) {
       ))}
       <Separator />
       <View style={styles.nights}>
-        <Label>Nits (dia en què et lleves): hores dormides i pols mitjà dormint</Label>
+        <Label>Nits (dia en què et lleves): puntuació de son, hores dormides i pols mitjà dormint</Label>
         {result.nights.length ? (
           result.nights.map((n) => {
             const date = parseDayKey(n.day);
             return (
               <Text key={n.day} style={Type.footnote}>
-                {weekdayInitial(date)} {formatShortDate(date, false)}: {formatSleepHours(n.sleepHours)} ·{' '}
-                {n.bpm === null ? 'sense pols' : `${Math.round(n.bpm)} bpm (${n.samples} mostres)`}
+                {weekdayInitial(date)} {formatShortDate(date, false)}: {n.score}/100{n.staged ? '' : ' (només durada)'}{' '}
+                · {formatSleepHours(n.hours)} · {n.bpm === null ? 'sense pols' : `${Math.round(n.bpm)} bpm`}
               </Text>
             );
           })

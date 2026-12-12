@@ -1,23 +1,29 @@
 /**
- * Checks of the Health Connect path in Node (no phone needed). From mobile/:
+ * Checks of the watch (Health Connect) path in Node, no phone needed. From mobile/:
  *   TZ=Europe/Madrid npx tsx scripts/health-smoke.ts
- * 1. Daily summaries from Health Connect records (sleep by wake-up day, hourly steps, HRV).
- * 2. Syncing keeps old days and replaces the window it read (deleted data disappears; revoked metrics are removed).
- * 3. The forecast learns from watch data, falls back to the slider when today's watch value is missing, and compares
- *    today's steps-so-far with past days at the same hour. Uses a simulated patient whose fatigue follows sleep hours.
+ * 1. Our sleep score (stages, duplicates, naps, age range, heart rate while asleep).
+ * 2. Hard exertion: heart-rate bands, resting heart rate, HRR zones (walking = 0), workouts fallback.
+ * 3. The answers the watch suggests for the check-in.
+ * 4. Sync window (deleted data, revoked permissions) and reminder times.
+ * 5. The forecast: HRV for stress on a simulated patient, and the "(rellotge)" notes.
  */
+import { mergeHealthWindow, syncStartDay } from '@/lib/health/aggregate';
 import {
-  hrvByDay,
-  mergeHealthWindow,
-  sleepByWakeDay,
-  sleepingHeartRateByWakeDay,
-  stepsByDay,
-  syncStartDay,
-} from '@/lib/health/aggregate';
-import { stepsUntil, wearableSources } from '@/lib/health/model-inputs';
+  dailyExertion,
+  exerciseByDay,
+  heartRateBlocker,
+  heartRateByDay,
+  maxHeartRate,
+  restingHeartRate,
+  zoneMinutes,
+} from '@/lib/health/exertion';
+import { wearableSources } from '@/lib/health/model-inputs';
+import { sleepByWakeDay, sleepScore } from '@/lib/health/sleep-score';
 import type { HealthLog } from '@/lib/health/types';
+import { activityAnswer, GOOD_HARD_MIN, sleepAnswer, watchSuggestion } from '@/lib/health/watch-form';
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
 import { getForecast, getTriggersReport, personalModel } from '@/lib/forecast';
+import { reminderTimes } from '@/lib/reminder-times';
 import { weightTable } from '@/lib/risk-model';
 import type { CheckIn } from '@/lib/store';
 
@@ -34,87 +40,206 @@ const at = (key: string, hour: number, minute = 0) => {
   return d.toISOString();
 };
 const shift = (key: string, days: number) => dayKey(addDays(parseDayKey(key), days));
+/** One heart-rate sample per minute from `start` for `minutes`. */
+const minutesAt = (key: string, hour: number, minute: number, minutes: number, bpm: number) =>
+  Array.from({ length: minutes }, (_, i) => ({
+    time: new Date(Date.parse(at(key, hour, minute)) + i * 60_000).toISOString(),
+    bpm,
+  }));
 
-/* 1. Aggregation ---------------------------------------------------- */
+const D = '2026-12-10';
+const prev = shift(D, -1);
+
+/* 1. Sleep score ----------------------------------------------------- */
 {
-  const D = '2026-12-10';
-  const prev = shift(D, -1);
-  const sleep = sleepByWakeDay([
-    // Night with stages: 30 min awake, then asleep until 07:00.
-    {
-      startTime: at(prev, 23),
-      endTime: at(D, 7),
-      stages: [
-        { startTime: at(prev, 23), endTime: at(prev, 23, 30), stage: 1 },
-        { startTime: at(prev, 23, 30), endTime: at(D, 3), stage: 4 },
-        { startTime: at(D, 3), endTime: at(D, 7), stage: 5 },
-      ],
-    },
-    // The same night written by a second app, without stages: merged, not added twice.
-    { startTime: at(prev, 23, 15), endTime: at(D, 6, 45) },
-    // A nap that ends before 18:00 counts for the same day; a sleep that ends after 18:00 counts for the next day.
-    { startTime: at(D, 14), endTime: at(D, 14, 45) },
-    { startTime: at(D, 18, 30), endTime: at(D, 19, 30) },
-  ]);
-  check('sleep: overlapping sessions merged + nap', near(sleep[D], 7.75 + 0.75), `${sleep[D]} h`);
-  check('sleep: ends after 18:00 → next day', near(sleep[shift(D, 1)], 1), `${sleep[shift(D, 1)]} h`);
-
-  const buckets = [8, 9, 10, 14].map((h) => ({ startTime: at(D, h), endTime: at(D, h + 1), count: 1000 }));
-  buckets.push({ startTime: at(prev, 12), endTime: at(prev, 13), count: 500 });
-  const steps = stepsByDay(buckets, new Date(at(D, 15, 30)));
-  check('steps: daily total', steps[D].steps === 4000);
-  check('steps: running total by hour', steps[D].stepsByHour?.[9] === 2000 && steps[D].stepsByHour?.[23] === 4000);
-  check('steps: only today has "as of"', !!steps[D].stepsAsOf && !steps[prev].stepsAsOf);
-  check('steps: until 9:30 interpolates', near(stepsUntil(steps[D], 9.5)!, 1500));
-
-  // Heart rate while asleep: only samples inside asleep intervals (not the awake stage, not the afternoon).
-  const hr = sleepingHeartRateByWakeDay(
-    [
-      {
-        startTime: at(prev, 23),
-        endTime: at(D, 7),
-        stages: [
-          { startTime: at(prev, 23), endTime: at(prev, 23, 30), stage: 1 },
-          { startTime: at(prev, 23, 30), endTime: at(D, 7), stage: 4 },
-        ],
-      },
+  const night = {
+    startTime: at(prev, 23),
+    endTime: at(D, 7),
+    stages: [
+      { startTime: at(prev, 23), endTime: at(prev, 23, 20), stage: 1 }, // awake before falling asleep
+      { startTime: at(prev, 23, 20), endTime: at(D, 3), stage: 4 },
+      { startTime: at(D, 3), endTime: at(D, 3, 30), stage: 1 }, // one awakening of 30 min
+      { startTime: at(D, 3, 30), endTime: at(D, 7), stage: 5 },
     ],
-    [
-      { time: at(prev, 23, 10), bpm: 90 }, // awake stage: left out
-      { time: at(D, 1), bpm: 54 },
-      { time: at(D, 4), bpm: 58 },
-      { time: at(D, 15), bpm: 100 }, // daytime: left out
-    ],
-  );
-  check('sleeping heart rate: only asleep samples', hr[D]?.bpm === 56 && hr[D]?.samples === 2, JSON.stringify(hr[D]));
-
-  const hrv = hrvByDay([
-    { time: at(D, 3), rmssdMs: 20 },
-    { time: at(D, 4), rmssdMs: 80 },
-  ]);
-  check('hrv: geometric mean', near(hrv[D].hrvRmssd!, 40), `${hrv[D].hrvRmssd} ms`);
-}
-
-/* 2. Sync window ---------------------------------------------------- */
-{
-  const prev: HealthLog = {
-    '2026-11-01': { sleepHours: 7, steps: 5000, hrvRmssd: 30 },
-    '2026-12-05': { sleepHours: 6 },
   };
-  const fresh: HealthLog = { '2026-12-04': { steps: 3000 } };
-  const merged = mergeHealthWindow(prev, fresh, '2026-12-03', '2026-12-06', ['sleep', 'activity']);
-  check('merge: old day outside the window kept', merged['2026-11-01']?.sleepHours === 7 && merged['2026-11-01']?.steps === 5000);
-  check('merge: revoked metric removed everywhere', merged['2026-11-01']?.hrvRmssd === undefined);
-  check('merge: day deleted in Health Connect disappears', merged['2026-12-05'] === undefined);
-  check('merge: fresh day added', merged['2026-12-04']?.steps === 3000);
-  const now = new Date(at('2026-12-12', 10));
-  check('sync start: first time = 30 days', dayKey(syncStartDay(now, null, 30, 365)) === '2026-11-13');
-  check('sync start: 3 days before the last read', dayKey(syncStartDay(now, '2026-12-10', 30, 365)) === '2026-12-07');
+  const heart = [...minutesAt(prev, 23, 0, 20, 80), ...minutesAt(D, 1, 0, 60, 54), ...minutesAt(D, 15, 0, 30, 110)];
+  const s = sleepByWakeDay(
+    [
+      night,
+      { startTime: at(prev, 23, 10), endTime: at(D, 6, 50) }, // same night from a second app, no stages
+      { startTime: at(D, 14), endTime: at(D, 14, 40) }, // nap: not the main sleep
+    ],
+    heart,
+  )[D];
+  check('sleep: main night, staged copy wins', near(s.hours, 7.17, 0.01) && s.staged, `${s.hours} h`);
+  check(
+    'sleep: efficiency, WASO, awakenings',
+    near(s.efficiency!, 0.9, 0.01) && s.wasoMin === 30 && s.awakenings === 1,
+  );
+  // Duration ≥ 70 %: 70 (7.2 h) + 10.5 (30 min awake) + 9 (1 awakening) + 7 (90 % efficiency) = 96.5
+  check('sleep score: 97 for that night', sleepScore(s) === 97, `${sleepScore(s)}`);
+  const lessEfficient = { ...s, efficiency: 0.85 };
+  check(
+    'efficiency: stricter (85 % → half of its 7 points)',
+    sleepScore(lessEfficient) === 93,
+    `${sleepScore(lessEfficient)}`,
+  );
+  check('duration dominates: 6 h → 73', sleepScore({ ...s, hours: 6 }) === 73, `${sleepScore({ ...s, hours: 6 })}`);
+  check('sleep: heart rate only while asleep', s.sleepingHr === 54, `${s.sleepingHr}`);
+
+  const short = sleepByWakeDay([{ startTime: at(prev, 1), endTime: at(prev, 6, 30) }])[prev];
+  check(
+    'sleep score without stages = duration only (5.5 h → 50)',
+    !short.staged && sleepScore(short) === 50,
+    `${sleepScore(short)}`,
+  );
+
+  const long = sleepByWakeDay([
+    {
+      startTime: at(prev, 22),
+      endTime: at(D, 6, 30),
+      stages: [{ startTime: at(prev, 22), endTime: at(D, 6, 30), stage: 2 }],
+    },
+  ])[D];
+  check(
+    'sleep score: 8.5 h is ideal at 40 (100), a bit long at 70 (91)',
+    sleepScore(long, 40) === 100 && sleepScore(long, 70) === 91,
+    `${sleepScore(long, 40)} / ${sleepScore(long, 70)}`,
+  );
+  check(
+    'sleep: a sleep ending after 18:00 counts for the next day',
+    !!sleepByWakeDay([{ startTime: at(D, 17), endTime: at(D, 19) }])[shift(D, 1)],
+  );
 }
 
-/* 3. Forecast with watch data --------------------------------------- */
-// Simulated patient: tomorrow's fatigue = 4 + 0.5 × (7 − hours slept today) + noise. Slider answers are random.
-let seed = 7;
+/* 2. Exertion -------------------------------------------------------- */
+{
+  const samples = [
+    ...minutesAt(D, 0, 0, 480, 60), // resting
+    ...minutesAt(D, 10, 0, 25, 115), // brisk walk: moderate, counts 0
+    ...minutesAt(D, 18, 0, 50, 150), // hard run: vigorous
+    ...minutesAt(D, 18, 50, 10, 170), // all-out finish: very hard
+  ];
+  // Each sample lasts until the next one, at most 5 min: the last sample before a gap counts 5 min (4 extra minutes after
+  // the rest and the walk; the finish is the last sample of all, 1 min). Duplicated samples add no time.
+  const heart = heartRateByDay([...samples, ...samples.slice(0, 100)])[D];
+  check('heart: minutes counted once', heart.minutes === 480 + 4 + 25 + 4 + 50 + 10, `${heart.minutes}`);
+
+  const night = (sleepingHr: number) => ({
+    sleep: { hours: 7, spanHours: 8, efficiency: 0.9, wasoMin: 10, awakenings: 0, staged: true, sleepingHr },
+  });
+  const log: HealthLog = {
+    [shift(D, -3)]: night(55),
+    [shift(D, -2)]: night(60),
+    [shift(D, -1)]: night(58),
+    [D]: { heart, asOf: at(D, 20) },
+  };
+  const rest = restingHeartRate(log, D);
+  check('resting heart rate = median of nights asleep', rest === 58, `${rest}`);
+  // Age 40: HRmax 180, reserve 122 → vigorous from 131.2 bpm, very hard from 161.7 bpm; the walk (115) counts 0.
+  const zones = zoneMinutes(heart, 58, maxHeartRate(40));
+  check(
+    'zones: walk 0, 50 min vigorous, 10 very hard',
+    zones.vigorous === 50 && zones.veryHard === 10,
+    JSON.stringify(zones),
+  );
+  const e = dailyExertion(log, D, 40)!;
+  check('hard exertion = vigorous + 3 × very hard = 80', e.source === 'heart-rate' && e.load === 80, JSON.stringify(e));
+  const walkOnly = dailyExertion({ ...log, [D]: { heart: heartRateByDay(minutesAt(D, 8, 0, 300, 115))[D] } }, D, 40)!;
+  check('a day of walking = 0', walkOnly.load === 0, JSON.stringify(walkOnly));
+  check(
+    'no age → heart rate can’t be used',
+    heartRateBlocker(log, D, null) === 'no-age' && dailyExertion(log, D, null) === null,
+  );
+
+  const workouts = exerciseByDay([
+    { startTime: at(D, 18), endTime: at(D, 18, 30), exerciseType: 56 }, // running
+    { startTime: at(D, 18, 5), endTime: at(D, 18, 25), exerciseType: 79 }, // the same, as walking, from another app
+    { startTime: at(D, 8), endTime: at(D, 9), exerciseType: 79 }, // a walk: counts 0
+  ])[D];
+  check(
+    'workouts: duplicate once, as vigorous; walking 0',
+    workouts.vigorousMin === 30 && workouts.minutes === 90,
+    JSON.stringify(workouts),
+  );
+  const fallback = dailyExertion({ [D]: { exercise: workouts } }, D, 40)!;
+  check('no heart rate → vigorous workouts only', fallback.source === 'workouts' && fallback.load === 30);
+
+  /* 3. Suggested answers */
+  check('sleep answer = score ÷ 10', sleepAnswer(94) === 9 && sleepAnswer(50) === 5);
+  check(
+    'activity answer: 30 min → 5 (just right), 1 h → 7, 15 min → 3, 5 min → 0, 3 h → 10',
+    activityAnswer(GOOD_HARD_MIN) === 5 &&
+      activityAnswer(2 * GOOD_HARD_MIN) === 7 &&
+      activityAnswer(0) === 0 &&
+      activityAnswer(5) === 0 &&
+      activityAnswer(15) === 3 &&
+      activityAnswer(80) === 8 &&
+      activityAnswer(180) === 10,
+  );
+  const suggestion = watchSuggestion(
+    {
+      ...log,
+      [D]: {
+        ...log[D],
+        sleep: { hours: 7.2, spanHours: 8, efficiency: 0.9, wasoMin: 30, awakenings: 1, staged: true },
+      },
+    },
+    D,
+    40,
+  );
+  check(
+    'suggestion: sleep 10, activity 8 (so far)',
+    suggestion.sleep?.value === 10 && suggestion.activity?.value === 8 && suggestion.activity.partial === true,
+    JSON.stringify(suggestion),
+  );
+}
+
+/* 4. Sync window and reminders --------------------------------------- */
+{
+  const s = { hours: 7, spanHours: 8, efficiency: 0.9, wasoMin: 10, awakenings: 0, staged: true, sleepingHr: 55 };
+  const prevLog: HealthLog = {
+    '2026-11-01': { sleep: s, heart: { bands: [], minutes: 10 }, hrvRmssd: 30 },
+    '2026-12-05': { sleep: s },
+  };
+  const fresh: HealthLog = { '2026-12-04': { steps: 3000, asOf: '2026-12-04T10:00:00.000Z' } };
+  const merged = mergeHealthWindow(prevLog, fresh, '2026-12-03', '2026-12-06', [
+    'SleepSession',
+    'Steps',
+    'HeartRateVariabilityRmssd',
+  ]);
+  check(
+    'merge: old day kept, revoked heart rate removed (also while asleep)',
+    !!merged['2026-11-01']?.sleep &&
+      !merged['2026-11-01']?.heart &&
+      merged['2026-11-01']?.sleep?.sleepingHr === undefined,
+  );
+  check('merge: day deleted in Health Connect disappears', merged['2026-12-05'] === undefined);
+  check(
+    'merge: fresh day added with its read time',
+    merged['2026-12-04']?.steps === 3000 && !!merged['2026-12-04']?.asOf,
+  );
+  const now = new Date(at('2026-12-12', 10));
+  check(
+    'sync start: first time 30 days, then 3 days before the last read',
+    dayKey(syncStartDay(now, null, 30, 365)) === '2026-11-13' &&
+      dayKey(syncStartDay(now, '2026-12-10', 30, 365)) === '2026-12-07',
+  );
+
+  const evening = reminderTimes(new Date(at('2026-12-12', 19)), false, 20, 0);
+  check(
+    'reminder: today at 20:00 if not done yet',
+    evening.length === 14 && dayKey(evening[0]) === '2026-12-12' && evening[0].getHours() === 20,
+  );
+  const done = reminderTimes(new Date(at('2026-12-12', 10)), true, 20, 0);
+  check('reminder: none today once done', dayKey(done[0]) === '2026-12-13' && done.length === 13);
+  const late = reminderTimes(new Date(at('2026-12-12', 21)), false, 20, 0);
+  check('reminder: none today after the time', dayKey(late[0]) === '2026-12-13');
+}
+
+/* 5. Forecast: HRV for stress, watch notes ---------------------------- */
+// Simulated patient: tomorrow's fatigue = 4 + 1.2 × (ln 35 − ln HRV today) + noise. Stress answers are random.
+let seed = 11;
 const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 const normal = () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
 const clamp = (v: number) => Math.max(0, Math.min(10, Math.round(v)));
@@ -124,86 +249,96 @@ const N = 90;
 const checkIns: Record<string, CheckIn> = {};
 const healthLog: HealthLog = {};
 const weatherLog: Record<string, { tMax: number; tMin: number }> = {};
-const hourlyPattern = [0, 0, 0, 0, 0, 0, 0, 200, 600, 400, 300, 300, 500, 400, 300, 300, 400, 600, 500, 300, 200, 100, 0, 0];
-let sleptBefore = 7;
-// 20 days of watch data before the first check-in (the 30-day read when connecting), then check-ins every day.
+let hrvBefore = 35;
 for (let i = N + 20; i >= 0; i--) {
   const key = shift(todayKey, -i);
-  const hours = 7 + 1.2 * normal();
-  const scale = Math.exp(0.25 * normal());
-  let running = 0;
-  const byHour = hourlyPattern.map((h) => (running += Math.round(h * scale)));
-  healthLog[key] = { sleepHours: Math.round(hours * 100) / 100, steps: running, stepsByHour: byHour, hrvRmssd: 35 * Math.exp(0.2 * normal()) };
+  const hrv = 35 * Math.exp(0.3 * normal());
+  healthLog[key] = { hrvRmssd: Math.round(hrv * 100) / 100, hrvReadings: 1 };
   weatherLog[key] = { tMax: 15, tMin: 8 };
   if (i <= N) {
     checkIns[key] = {
       date: key,
-      fatigue: clamp(4 + 0.5 * (7 - sleptBefore) + 0.8 * normal()),
+      fatigue: clamp(4 + 1.2 * (Math.log(35) - Math.log(hrvBefore)) * 4 + 0.8 * normal()),
       sleep: clamp(5 + 2 * normal()),
       stress: clamp(5 + 2 * normal()),
       activity: clamp(5 + 2 * normal()),
       submittedAt: at(key, 21),
     };
   }
-  sleptBefore = hours;
+  hrvBefore = hrv;
 }
 weatherLog[shift(todayKey, 1)] = { tMax: 15, tMin: 8 };
-const weather = { place: 'Test', isDefaultPlace: false, tMaxToday: 15, tMinToday: 8, tMaxTomorrow: 15, tMinTomorrow: 8, days: {} };
-
+const weather = {
+  place: 'Test',
+  isDefaultPlace: false,
+  tMaxToday: 15,
+  tMinToday: 8,
+  tMaxTomorrow: 15,
+  tMinTomorrow: 8,
+  days: {},
+};
 {
-  const sources = wearableSources(healthLog, todayKey);
-  check('sources: all three from the watch', sources.sleep && sources.activity && sources.stress);
-
-  const sliders = weightTable(personalModel(checkIns, weatherLog, undefined, todayKey)).sleep;
-  const watch = weightTable(personalModel(checkIns, weatherLog, healthLog, todayKey)).sleep;
+  check('sources: stress from HRV', wearableSources(healthLog, todayKey).stress);
+  const withHrv = weightTable(personalModel(checkIns, weatherLog, healthLog, todayKey)).stress;
+  const sliders = weightTable(personalModel(checkIns, weatherLog, undefined, todayKey)).stress;
   check(
-    'learning: sleep effect found with the watch, not with random sliders',
-    watch.high90 < 0 && sliders.high90 > 0,
-    `watch ${watch.weight.toFixed(2)} [${watch.low90.toFixed(2)}, ${watch.high90.toFixed(2)}], sliders ${sliders.weight.toFixed(2)}`,
+    'learning: stress effect found with HRV, not with random answers',
+    withHrv.low90 > 0 && sliders.low90 < 0,
+    `HRV ${withHrv.weight.toFixed(2)} [${withHrv.low90.toFixed(2)}, ${withHrv.high90.toFixed(2)}], answers ${sliders.weight.toFixed(2)}`,
   );
 
-  // A short night today: the forecast should rise and say how long the person slept.
-  const short: HealthLog = { ...healthLog, [todayKey]: { ...healthLog[todayKey], sleepHours: 4.5 } };
-  const f = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: short })!;
-  const sleepReason = f.reasons.find((r) => r.id === 'sleep')!;
-  check('forecast: short night pushes fatigue up', sleepReason.contribution > 0.5, `${sleepReason.contribution} — ${sleepReason.detail}`);
-  check('forecast: shows the measured hours', sleepReason.detail.includes('4 h 30 min'));
+  const lowHrv: HealthLog = { ...healthLog, [todayKey]: { hrvRmssd: 18, hrvReadings: 1 } };
+  const ci = checkIns[todayKey];
+  checkIns[todayKey] = {
+    ...ci,
+    watch: {
+      sleep: { value: ci.sleep, score: 81, hours: 7.5, staged: true },
+      activity: {
+        value: ci.activity,
+        load: 40,
+        vigorousMin: 25,
+        veryHardMin: 5,
+        source: 'heart-rate',
+        partial: false,
+      },
+      accepted: ['sleep', 'activity'],
+    },
+  };
+  const f = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: lowHrv })!;
+  const stress = f.reasons.find((r) => r.id === 'stress')!;
+  check(
+    'forecast: low HRV pushes fatigue up',
+    stress.contribution > 0.5 && stress.detail.includes('18 ms'),
+    `${stress.contribution} — ${stress.detail}`,
+  );
+  const sleep = f.reasons.find((r) => r.id === 'sleep')!;
+  const activity = f.reasons.find((r) => r.id === 'activity')!;
+  check(
+    'forecast: notes where the answers came from',
+    sleep.detail.includes('son 81/100 (rellotge)') && activity.detail.includes('40 min d’esforç dur (rellotge)'),
+    `${sleep.detail} | ${activity.detail}`,
+  );
   const sum = Math.round((f.baseline + f.reasons.reduce((s, r) => s + r.contribution, 0)) * 10) / 10;
   check('forecast: explanation adds up', near(sum, f.expected), `${f.baseline} + reasons = ${sum} vs ${f.expected}`);
-  check('forecast: days of data = check-ins', f.daysOfData === N + 1, `${f.daysOfData}`);
 
-  // No sleep from the watch today: falls back to today's slider answer.
-  const noSleep: HealthLog = { ...healthLog, [todayKey]: { ...healthLog[todayKey], sleepHours: undefined } };
-  const g = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: noSleep })!;
-  const fallback = g.reasons.find((r) => r.id === 'sleep')!;
-  check('fallback: slider used when the watch has no sleep today', !fallback.detail.includes(' · '), fallback.detail);
+  const noHrvToday: HealthLog = { ...healthLog, [todayKey]: {} };
+  const g = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: noHrvToday })!;
+  check(
+    'fallback: stress answer when there is no HRV today',
+    !g.reasons.find((r) => r.id === 'stress')!.detail.includes('VFC'),
+  );
 
-  // Steps so far at 10:00, at the person's usual pace: compared with past days up to 10:00, it is "as usual".
-  let running = 0;
-  const partial = hourlyPattern.map((h, hour) => (hour < 10 ? (running += h) : running));
-  const morning: HealthLog = {
-    ...healthLog,
-    [todayKey]: { ...healthLog[todayKey], steps: running, stepsByHour: partial, stepsAsOf: at(todayKey, 10) },
-  };
-  const m = getForecast({ weather, todayKey, checkIns, weatherLog, healthLog: morning })!;
-  const act = m.reasons.find((r) => r.id === 'activity')!;
-  check('partial day: morning steps compared with the same hours', act.detail.startsWith('Activitat física com sempre'), act.detail);
-  check('partial day: says "fins ara"', act.detail.includes('fins ara'));
-
-  // Triggers report shows the watch values of the day before.
   const report = getTriggersReport(checkIns, weatherLog, parseDayKey(todayKey), 'Test', false, 'max', healthLog);
   const ep = report.episodes[0];
   check(
-    'report: watch values instead of x/10',
-    !!ep && /h/.test(ep.sleepPrevText ?? '') && /passos/.test(ep.activityPrevText ?? '') && /VFC/.test(ep.stressPrevText ?? ''),
-    ep ? `${ep.sleepPrevText} · ${ep.activityPrevText} · ${ep.stressPrevText}` : 'no high-fatigue day',
+    'report: HRV of the day before instead of x/10',
+    !!ep && /VFC \d+ ms/.test(ep.stressPrevText ?? ''),
+    ep ? `${ep.stressPrevText}` : 'no episode',
   );
-  const sleepFactor = report.factors.find((x) => x.id === 'sleep')!;
-  console.log(`     sleep factor in Desencadenants: ${sleepFactor.effect} [${sleepFactor.low}, ${sleepFactor.high}], present ${sleepFactor.daysObserved} days`);
 }
 
 if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);
 }
-console.log('\nAll Health Connect checks passed.');
+console.log('\nAll watch checks passed.');

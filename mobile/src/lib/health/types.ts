@@ -3,23 +3,54 @@
  * device; the raw records stay in Health Connect.
  */
 
-/** The three model inputs a watch or phone can measure instead of the check-in sliders. */
-export type HealthMetric = 'sleep' | 'activity' | 'stress';
+/** Health Connect record types the app reads (read-only). */
+export const HEALTH_RECORDS = [
+  'SleepSession',
+  'HeartRate',
+  'ExerciseSession',
+  'Steps',
+  'HeartRateVariabilityRmssd',
+] as const;
+export type HealthRecord = (typeof HEALTH_RECORDS)[number];
 
-export const HEALTH_METRICS: readonly HealthMetric[] = ['sleep', 'activity', 'stress'];
+/**
+ * The main sleep of one night, as Health Connect gives it, in the terms our sleep score uses (`sleep-score.ts` turns it
+ * into 0–100 with `sleepScore`; the score is not stored, so it always follows the current formula and age).
+ */
+export type SleepSummary = {
+  /** Hours asleep in the main sleep. */
+  hours: number;
+  /** Hours from the start to the end of the main sleep ("time in bed" as the watch sees it). */
+  spanHours: number;
+  /** Asleep ÷ span, 0–1 (null without sleep stages). */
+  efficiency: number | null;
+  /** Minutes awake between falling asleep and the final awakening (null without stages). */
+  wasoMin: number | null;
+  /** Awakenings longer than 5 minutes (null without stages). */
+  awakenings: number | null;
+  /** False when the watch only gave start and end (no stages): the score then uses duration only. */
+  staged: boolean;
+  /** Mean heart rate while asleep (bpm), when heart rate is allowed and recorded. */
+  sleepingHr?: number;
+};
+
+/** Heart rate of a day as minutes per 5-bpm band (band i = 30 + 5i to 34 bpm; the last band is open), for exertion zones. */
+export type HeartRateDay = { bands: number[]; minutes: number };
+
+/** Workouts the watch or phone logged (start day): all minutes, and those of vigorous types (running, HIIT, swimming…). */
+export type ExerciseDay = { minutes: number; vigorousMin: number; sessions: number };
 
 export type HealthDay = {
-  /** Hours asleep in the sleep sessions that ended between 18:00 of the day before and 18:00 of this day (last night). */
-  sleepHours?: number;
-  /** Steps of the whole local day (Health Connect removes duplicates between phone and watch). */
+  sleep?: SleepSummary;
+  heart?: HeartRateDay;
+  exercise?: ExerciseDay;
+  /** Steps of the day (shown only; not a model input). */
   steps?: number;
-  /** Steps counted up to the end of each local hour (24 values), to compare part of today with the same hours of past days. */
-  stepsByHour?: number[];
-  /** ISO time the day's steps were read; while the day is in progress, the count only covers up to here. */
-  stepsAsOf?: string;
   /** Heart rate variability (RMSSD, ms): geometric mean of the day's readings. Lower = more physiological stress. */
   hrvRmssd?: number;
   hrvReadings?: number;
+  /** ISO time the day was read; while the day is in progress, its data only covers up to here. */
+  asOf?: string;
 };
 
 /** Daily summaries by local day (`YYYY-MM-DD`). */
@@ -35,10 +66,9 @@ export type HealthLog = Record<string, HealthDay>;
  */
 export type HealthAvailability = 'unsupported' | 'not-linked' | 'not-installed' | 'update-required' | 'available';
 
-/** What one Health Connect data type holds on this phone (diagnostic, development builds only). */
+/** What one Health Connect data type holds on this phone (diagnostic, test builds only). */
 export type HealthTypeCheck = {
-  /** Health Connect record type. */
-  type: 'SleepSession' | 'Steps' | 'HeartRateVariabilityRmssd' | 'HeartRate';
+  type: HealthRecord;
   granted: boolean;
   records: number;
   /** Local days with at least one record. */
@@ -55,6 +85,8 @@ export type HealthDiagnostics = {
   from: string;
   to: string;
   types: HealthTypeCheck[];
-  /** Per night (wake-up day): hours asleep and mean heart rate while asleep (null = no heart rate samples during sleep). */
-  nights: { day: string; sleepHours: number; bpm: number | null; samples: number }[];
+  /** Per night (wake-up day): our sleep score, hours asleep and mean heart rate while asleep. */
+  nights: { day: string; score: number; hours: number; staged: boolean; bpm: number | null }[];
+  /** Per day: minutes with heart rate recorded and workout minutes. */
+  days: { day: string; hrMinutes: number; exerciseMinutes: number }[];
 };

@@ -10,6 +10,45 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Sleep duration = 70 % of the sleep score; activity answer centred on the good amount
+- **Decision:** (1) Sleep score: duration 70 points, time awake after falling asleep 14, awakenings 9, efficiency 7 (still strict:
+  full from 90 %, none at ≤ 80 %). (2) Activity answer: 5 = 30 min of hard exertion ("just right": one 30-minute session as in the MS
+  exercise guidelines), +2 per doubling, so 10 ("Massa") needs ≥ 3 h and 1 needs ≈ 7.5 min; under ≈ 5 min → 0. The slider's right
+  label becomes "Massa". Replaces the weights and the 11-minute anchor of the entry below.
+- **Why:** Guillem: the app tries to prevent excessive exercise, so a 5 must mean a good amount, not a poor one; duration must be at
+  least 70 % of the sleep score.
+- **⚠️ To review:** the 30-minute anchor, the split of the remaining 30 sleep points.
+- **Agreed by:** Guillem. Rest of the team: pending.
+
+## 2026-12-12: Sleep score weighted for MS; activity = hard exertion only
+- **Decision:** (1) Sleep score weights for MS: duration 35, time awake after falling asleep 30, awakenings > 5 min 20, efficiency 15;
+  efficiency is stricter (full points from 90 %, none at ≤ 80 %; NSF's reference is ≥ 85 %). (2) Activity measures **only hard effort**:
+  vigorous minutes (60–84 % heart-rate reserve) + 3 × very hard minutes (≥ 85 %); walking and moderate activity count 0. Workout
+  fallback: only vigorous types count. Form answer 5 = 11 min (WHO 75 vigorous min/week ÷ 7), +2 per doubling. The question becomes
+  "Quanta activitat física intensa has fet avui?". Replaces the weights and the moderate + 2 × vigorous measure of the entry below.
+- **Why:** Guillem asked for it: sleep in MS is mostly fragmented, so continuity should weigh most, and efficiency mostly repeats the
+  time awake; the goal is to catch overexertion, and MS exercise guidelines recommend moderate exercise (vigorous only up to about
+  RPE 15; Kim et al. 2019), so moderate effort is not a risk signal.
+- **⚠️ To review:** the weights, the ×3 for very hard minutes, the log scale. Earlier activity answers meant "any physical activity".
+- **Agreed by:** Guillem. Rest of the team: pending.
+
+## 2026-12-12: The watch fills in the check-in; own sleep score; exertion instead of steps; daily reminder
+- **Decision:** (1) On Android the watch **suggests the sleep and activity answers** of the daily check-in; the person can change them and
+  the model learns from the saved answers (0–10), not from raw watch values. This replaces "the watch replaces the slider" for sleep and
+  activity in the entry below; HRV still replaces the stress slider. (2) **Our own sleep score** (0–100): duration 40 points (7–9 h,
+  7–8 h from 65; NSF, Hirshkowitz 2015), efficiency 25 (≥ 85 %), awake after sleep onset 25 (≤ 20 min), awakenings > 5 min 10 (≤ 1)
+  (NSF, Ohayon 2017); answer = score ÷ 10. (3) **Activity = exertion, not steps**: moderate + 2 × vigorous minutes (WHO 2020), intensity by
+  heart-rate reserve (ACSM: 40–59 % / ≥ 60 %; HRmax = 208 − 0.7 × age, Tanaka 2001; resting = median heart rate asleep, 28 nights), or
+  workout minutes by type when there is no usable heart rate; answer 5 = 21 min (WHO weekly 150 ÷ 7), +2 per doubling. Needs the
+  person's age (asked once, stored on the phone). (4) **Daily reminder** at 20:00 by default, time chosen by the person, skipped on days
+  already done. Details: `mobile/README.md`.
+- **Why:** Guillem asked for it: steps don't capture excessive exercise; the form stays the single place where the person says how the
+  day went (R1 effortless, and the person has the last word); a reminder for adherence (the known failure mode, `05-modelling-and-design.md` §4).
+- **⚠️ Design choices to review:** the score's weights and slopes outside the recommended ranges, the activity answer's log scale, the
+  workout-type intensity table, the 4 h minimum of heart rate. Heart-rate zones can be blunted by beta-blockers or MS-related autonomic
+  dysfunction. Not yet tested on a real phone.
+- **Agreed by:** Guillem (asked for it). Rest of the team: pending.
+
 ## 2026-12-12: Sleep, steps and HRV from Health Connect (Android)
 - **Decision:** on Android the app can read sleep sessions, steps and HRV (RMSSD) from Health Connect (opt-in, read-only, three
   permissions; `react-native-health-connect` v5). Per input, the watch replaces the check-in slider when it has data on ≥ 5 of the

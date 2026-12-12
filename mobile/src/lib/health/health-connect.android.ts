@@ -1,41 +1,30 @@
 /**
- * Health Connect reader (Android). Reads only what the model needs, read-only: sleep sessions, steps and heart rate
- * variability (RMSSD). Records are summarised per day on the phone (`aggregate.ts`); nothing is sent anywhere.
+ * Health Connect reader (Android). Read-only: sleep sessions, heart rate, workouts, steps and heart rate variability
+ * (RMSSD). Records are summarised per day on the phone (`aggregate.ts`, `sleep-score.ts`, `exertion.ts`); nothing is sent
+ * anywhere.
  *
- * Library: react-native-health-connect (its Expo config plugin is in app.json). It needs a development build: in Expo
- * Go the native module is missing, so every function here reports "not-linked" instead of crashing.
+ * Library: react-native-health-connect (its Expo config plugin is in app.json). It needs a development or EAS build: in
+ * Expo Go the native module is missing, so every function here reports "not-linked" instead of crashing.
  */
 import { Linking } from 'react-native';
 import type { RecordResult } from 'react-native-health-connect';
 
 import { addDays, dayKey, parseDayKey } from '@/lib/dates';
 
-import {
-  combineLogs,
-  hrvByDay,
-  sleepByWakeDay,
-  sleepingHeartRateByWakeDay,
-  sliceLog,
-  stepsByDay,
-  type StepsBucketInput,
-} from './aggregate';
+import { asLog, combineLogs, hrvByDay, sliceLog } from './aggregate';
+import { exerciseByDay, heartRateByDay } from './exertion';
 import type * as Stub from './health-connect';
+import { sleepByWakeDay, sleepScore } from './sleep-score';
 import {
-  HEALTH_METRICS,
+  HEALTH_RECORDS,
   type HealthAvailability,
   type HealthDiagnostics,
   type HealthLog,
-  type HealthMetric,
+  type HealthRecord,
   type HealthTypeCheck,
 } from './types';
 
 type HealthConnectLib = typeof import('react-native-health-connect');
-
-const RECORD_TYPE = {
-  sleep: 'SleepSession',
-  activity: 'Steps',
-  stress: 'HeartRateVariabilityRmssd',
-} as const satisfies Record<HealthMetric, string>;
 
 const PLAY_STORE_URL = 'market://details?id=com.google.android.apps.healthdata&url=healthconnect%3A%2F%2Fonboarding';
 const PLAY_STORE_WEB_URL = 'https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata';
@@ -87,35 +76,28 @@ export async function getHealthAvailability(): Promise<HealthAvailability> {
   }
 }
 
-function metricsFrom(permissions: { accessType: string; recordType: string }[]): HealthMetric[] {
-  return HEALTH_METRICS.filter((m) =>
-    permissions.some((p) => p.accessType === 'read' && p.recordType === RECORD_TYPE[m]),
-  );
+function recordsFrom(permissions: { accessType: string; recordType: string }[]): HealthRecord[] {
+  return HEALTH_RECORDS.filter((r) => permissions.some((p) => p.accessType === 'read' && p.recordType === r));
 }
 
-export async function requestHealthPermissions(): Promise<HealthMetric[]> {
+export async function requestHealthPermissions(): Promise<HealthRecord[]> {
   const hc = await client();
   const granted = await hc.requestPermission(
-    HEALTH_METRICS.map((m) => ({ accessType: 'read' as const, recordType: RECORD_TYPE[m] })),
+    HEALTH_RECORDS.map((recordType) => ({ accessType: 'read' as const, recordType })),
   );
-  return metricsFrom(granted);
+  return recordsFrom(granted);
 }
 
-export async function getGrantedMetrics(): Promise<HealthMetric[]> {
+export async function getGrantedRecords(): Promise<HealthRecord[]> {
   const hc = await client();
-  return metricsFrom(await hc.getGrantedPermissions());
+  return recordsFrom(await hc.getGrantedPermissions());
 }
 
 /** Every record of `type` in the range, following Health Connect's pages. */
-async function readAll<T extends (typeof RECORD_TYPE)[HealthMetric] | 'HeartRate'>(
-  hc: HealthConnectLib,
-  type: T,
-  from: Date,
-  to: Date,
-) {
+async function readAll<T extends HealthRecord>(hc: HealthConnectLib, type: T, from: Date, to: Date) {
   const records: RecordResult<T>[] = [];
   let pageToken: string | undefined;
-  for (let page = 0; page < 50; page++) {
+  for (let page = 0; page < 200; page++) {
     const result = await hc.readRecords(type, {
       timeRangeFilter: { operator: 'between', startTime: from.toISOString(), endTime: to.toISOString() },
       ascendingOrder: true,
@@ -128,48 +110,62 @@ async function readAll<T extends (typeof RECORD_TYPE)[HealthMetric] | 'HeartRate
   return records;
 }
 
-/** Hourly step totals from local midnight of `from` to `to`, a week per request. */
-async function hourlySteps(hc: HealthConnectLib, from: Date, to: Date): Promise<StepsBucketInput[]> {
-  const buckets: StepsBucketInput[] = [];
-  for (let start = from; start < to; start = addDays(start, 7)) {
-    const end = addDays(start, 7) < to ? addDays(start, 7) : to;
-    const groups = await hc.aggregateGroupByDuration({
-      recordType: 'Steps',
-      timeRangeFilter: { operator: 'between', startTime: start.toISOString(), endTime: end.toISOString() },
-      timeRangeSlicer: { duration: 'HOURS', length: 1 },
-    });
-    for (const g of groups) buckets.push({ startTime: g.startTime, endTime: g.endTime, count: g.result.COUNT_TOTAL });
-  }
-  return buckets;
+/** Daily step totals in local days (Health Connect removes phone + watch duplicates). */
+async function dailySteps(hc: HealthConnectLib, from: Date, to: Date): Promise<Record<string, number>> {
+  const groups = await hc.aggregateGroupByPeriod({
+    recordType: 'Steps',
+    timeRangeFilter: { operator: 'between', startTime: from.toISOString(), endTime: to.toISOString() },
+    timeRangeSlicer: { period: 'DAYS', length: 1 },
+  });
+  const out: Record<string, number> = {};
+  // Period buckets start at local midnight, as a local date-time ("2026-12-12T00:00").
+  for (const g of groups) if (g.result.COUNT_TOTAL > 0) out[g.startTime.slice(0, 10)] = g.result.COUNT_TOTAL;
+  return out;
 }
 
-export async function readHealthLog(from: Date, to: Date, metrics: readonly HealthMetric[]): Promise<HealthLog> {
+const heartSamples = (records: RecordResult<'HeartRate'>[]) =>
+  records.flatMap((r) => r.samples.map((s) => ({ time: s.time, bpm: s.beatsPerMinute })));
+
+export async function readHealthLog(from: Date, to: Date, records: readonly HealthRecord[]): Promise<HealthLog> {
   const hc = await client();
   const start = parseDayKey(dayKey(from)); // local midnight
+  const nightStart = addDays(start, -2); // the first night started the evening before
+  const has = (r: HealthRecord) => records.includes(r);
   const parts: HealthLog[] = [];
 
-  if (metrics.includes('sleep')) {
-    // From 18:00 two days before: a night that ends on the first day started the evening before.
-    const sessions = await readAll(hc, 'SleepSession', addDays(start, -2), to);
-    const hours = sleepByWakeDay(sessions);
-    parts.push(Object.fromEntries(Object.entries(hours).map(([day, sleepHours]) => [day, { sleepHours }])));
+  const heart = has('HeartRate') ? heartSamples(await readAll(hc, 'HeartRate', nightStart, to)) : [];
+  if (has('SleepSession')) {
+    parts.push(asLog('sleep', sleepByWakeDay(await readAll(hc, 'SleepSession', nightStart, to), heart)));
   }
-  if (metrics.includes('activity')) {
-    parts.push(stepsByDay(await hourlySteps(hc, start, to), to));
-  }
-  if (metrics.includes('stress')) {
+  if (has('HeartRate')) parts.push(asLog('heart', heartRateByDay(heart)));
+  if (has('ExerciseSession'))
+    parts.push(asLog('exercise', exerciseByDay(await readAll(hc, 'ExerciseSession', start, to))));
+  if (has('Steps')) parts.push(asLog('steps', await dailySteps(hc, start, to)));
+  if (has('HeartRateVariabilityRmssd')) {
     const readings = await readAll(hc, 'HeartRateVariabilityRmssd', start, to);
     parts.push(hrvByDay(readings.map((r) => ({ time: r.time, rmssdMs: r.heartRateVariabilityMillis }))));
   }
+  // The day being read is still going on: mark how far it goes.
+  parts.push({ [dayKey(to)]: { asOf: to.toISOString() } });
   return sliceLog(combineLogs(...parts), dayKey(start), dayKey(to));
 }
 
+export function openHealthSettings(): void {
+  load()?.openHealthConnectSettings();
+}
+
+export function openHealthConnectInStore(): void {
+  Linking.openURL(PLAY_STORE_URL).catch(() => Linking.openURL(PLAY_STORE_WEB_URL).catch(() => {}));
+}
+
+/* ------------------------------------------------------------------ */
+/* Diagnostic (test builds)                                            */
+/* ------------------------------------------------------------------ */
+
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-type CheckedType = HealthTypeCheck['type'];
-
 /** Reads one record type for the diagnostic: how many records, on how many days, how recent, and from which apps. */
-async function inspect<T extends CheckedType>(
+async function inspect<T extends HealthRecord>(
   hc: HealthConnectLib,
   type: T,
   allowed: boolean,
@@ -200,16 +196,19 @@ async function inspect<T extends CheckedType>(
   }
 }
 
-export async function runHealthDiagnostics(days: number): Promise<HealthDiagnostics> {
+export async function runHealthDiagnostics(days: number, age: number | null): Promise<HealthDiagnostics> {
   const hc = await client();
-  const types: CheckedType[] = [...HEALTH_METRICS.map((m) => RECORD_TYPE[m]), 'HeartRate'];
-  const granted = await hc.requestPermission(types.map((recordType) => ({ accessType: 'read' as const, recordType })));
-  const allowed = (type: CheckedType) => granted.some((p) => p.accessType === 'read' && p.recordType === type);
+  const granted = recordsFrom(
+    await hc.requestPermission(HEALTH_RECORDS.map((recordType) => ({ accessType: 'read' as const, recordType }))),
+  );
+  const allowed = (type: HealthRecord) => granted.includes(type);
   const to = new Date();
   const from = addDays(parseDayKey(dayKey(to)), -(days - 1));
-  const nightFrom = addDays(from, -1); // the first night started the evening before
+  const nightFrom = addDays(from, -1);
 
   const sleep = await inspect(hc, 'SleepSession', allowed('SleepSession'), nightFrom, to, (r) => r.endTime);
+  const heart = await inspect(hc, 'HeartRate', allowed('HeartRate'), nightFrom, to, (r) => r.startTime);
+  const exercise = await inspect(hc, 'ExerciseSession', allowed('ExerciseSession'), from, to, (r) => r.startTime);
   const steps = await inspect(hc, 'Steps', allowed('Steps'), from, to, (r) => r.startTime);
   const hrv = await inspect(
     hc,
@@ -219,36 +218,34 @@ export async function runHealthDiagnostics(days: number): Promise<HealthDiagnost
     to,
     (r) => r.time,
   );
-  const heart = await inspect(hc, 'HeartRate', allowed('HeartRate'), nightFrom, to, (r) => r.startTime);
 
-  const hours = sleepByWakeDay(sleep.records);
-  const samples = heart.records.flatMap((r) => r.samples.map((x) => ({ time: x.time, bpm: x.beatsPerMinute })));
-  const sleepingHr = sleepingHeartRateByWakeDay(sleep.records, samples);
   const fromKey = dayKey(from);
-  const nights = Object.entries(hours)
+  const samples = heartSamples(heart.records);
+  const nights = Object.entries(sleepByWakeDay(sleep.records, samples))
     .filter(([day]) => day >= fromKey)
     .sort(([a], [b]) => (a < b ? 1 : -1))
-    .map(([day, sleepHours]) => ({
+    .map(([day, s]) => ({
       day,
-      sleepHours,
-      bpm: sleepingHr[day]?.bpm ?? null,
-      samples: sleepingHr[day]?.samples ?? 0,
+      score: sleepScore(s, age),
+      hours: s.hours,
+      staged: s.staged,
+      bpm: s.sleepingHr ?? null,
     }));
+  const heartDays = heartRateByDay(samples);
+  const workouts = exerciseByDay(exercise.records);
+  const dayList = Array.from({ length: days }, (_, i) => dayKey(addDays(from, days - 1 - i))).map((day) => ({
+    day,
+    hrMinutes: heartDays[day]?.minutes ?? 0,
+    exerciseMinutes: workouts[day]?.minutes ?? 0,
+  }));
 
   return {
     from: from.toISOString(),
     to: to.toISOString(),
-    types: [sleep.check, steps.check, hrv.check, heart.check],
+    types: [sleep.check, heart.check, exercise.check, steps.check, hrv.check],
     nights,
+    days: dayList,
   };
-}
-
-export function openHealthSettings(): void {
-  load()?.openHealthConnectSettings();
-}
-
-export function openHealthConnectInStore(): void {
-  Linking.openURL(PLAY_STORE_URL).catch(() => Linking.openURL(PLAY_STORE_WEB_URL).catch(() => {}));
 }
 
 // Same functions and types as the iOS/web file, checked by TypeScript.
@@ -256,7 +253,7 @@ export function openHealthConnectInStore(): void {
   HEALTH_SUPPORTED,
   getHealthAvailability,
   requestHealthPermissions,
-  getGrantedMetrics,
+  getGrantedRecords,
   readHealthLog,
   openHealthSettings,
   openHealthConnectInStore,

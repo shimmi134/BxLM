@@ -218,9 +218,9 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
           flagged={has('heat') || has('temp-change')}
         />
         <Condition label="Mínima" value={e.tMin === null ? '—' : `${e.tMin} °C`} flagged={has('cold')} />
-        <Condition label="Son dia ant." value={e.sleepPrevText ?? (e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`)} flagged={has('sleep')} />
+        <Condition label="Son dia ant." value={e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`} flagged={has('sleep')} />
         <Condition label="Estrès dia ant." value={e.stressPrevText ?? (e.stressPrev === null ? '—' : `${e.stressPrev}/10`)} flagged={has('stress')} />
-        <Condition label="Activitat dia ant." value={e.activityPrevText ?? (e.activityPrev === null ? '—' : `${e.activityPrev}/10`)} flagged={has('activity')} />
+        <Condition label="Activitat dia ant." value={e.activityPrev === null ? '—' : `${e.activityPrev}/10`} flagged={has('activity')} />
       </View>
       <View style={styles.chips}>
         {present.length ? (

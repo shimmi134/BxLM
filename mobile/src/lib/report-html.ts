@@ -116,9 +116,9 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
     ${cell(e.fatiguePrev === null ? '—' : `${e.fatiguePrev}/10`, is('fatigue-prev'))}
     ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
     ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
-    ${cell(e.sleepPrevText !== undefined ? esc(e.sleepPrevText) : e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
+    ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
     ${cell(e.stressPrevText !== undefined ? esc(e.stressPrevText) : e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
-    ${cell(e.activityPrevText !== undefined ? esc(e.activityPrevText) : e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
+    ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;
 }
@@ -256,7 +256,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
 
   <div class="notes">
     <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 28 dies anteriors amb registre). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
-    <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
+    <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física intensa, escales de 0 a 10; si el pacient té rellotge, el son i l'activitat se suggereixen a partir de Health Connect i el pacient els pot corregir) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
     <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
     <p><b>Model.</b> Model interpretable (sense caixes negres) amb set factors: fatiga del dia anterior, calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
   </div>

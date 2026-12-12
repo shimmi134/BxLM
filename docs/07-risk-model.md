@@ -123,11 +123,13 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
   (`weatherLog` in `store.tsx`) so the model can learn from them the next day.
 - **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 28 days. ⚠️ The ETH weights
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
-- **Inputs from the watch (Android, Health Connect, added 2026-12-12):** sleep hours, ln(1 + steps) and −ln(HRV RMSSD), the same transforms as the ETH training
-  features, replace the slider for an input once Health Connect has it on ≥ 5 of the last 28 days. `risk-model.ts` is unchanged: the choice of source is made in
-  `forecast.ts` (`toHistory`, `todayInputs`) and `src/lib/health/model-inputs.ts`. ⚠️ The ETH stress weight came from *daytime* HRV; many watches write only
-  night-time HRV to Health Connect. Check: `mobile/scripts/health-smoke.ts` (a simulated patient whose fatigue follows sleep hours: the sleep weight comes out
-  −0.30 [−0.42, −0.17] per SD with the watch, and unclear with random slider answers).
+- **Inputs from the watch (Android, Health Connect, 2026-12-12):** the watch **suggests the sleep and activity answers** of the check-in
+  (our sleep score ÷ 10; exertion in moderate-equivalent minutes on a log scale), and the model learns from the saved 0–10 answers, so it
+  still sees one scale. Only **stress** is read directly: −ln(HRV RMSSD) replaces the stress slider once Health Connect has HRV on ≥ 5 of
+  the last 28 days. `risk-model.ts` is unchanged; the source choice is in `forecast.ts` (`toHistory`, `todayStress`) and
+  `src/lib/health/`. ⚠️ The ETH stress weight came from *daytime* HRV; many watches write only night-time HRV. ⚠️ Activity was "steps" in
+  the ETH training data; the app's activity answer is now hard exertion only (vigorous + 3 × very hard minutes; walking counts 0),
+  which assumes the same "one personal SD" effect. The population activity weight starts at 0 anyway. Check: `mobile/scripts/health-smoke.ts`.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
 - **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
   and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.

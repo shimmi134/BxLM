@@ -3,7 +3,7 @@ import * as Haptics from 'expo-haptics';
 import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { IconTile, useScrollLock } from '@/components/ui';
+import { IconTile, SFIcon, useScrollLock } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
@@ -16,6 +16,7 @@ export function ScaleQuestion({
   highLabel,
   value,
   onChange,
+  hint,
 }: {
   icon: Icon;
   color: string;
@@ -25,6 +26,8 @@ export function ScaleQuestion({
   highLabel: string;
   value: number | null;
   onChange: (value: number) => void;
+  /** A line under the question, e.g. what the watch measured when it suggested the answer. */
+  hint?: string;
 }) {
   const answered = value !== null;
   return (
@@ -42,6 +45,13 @@ export function ScaleQuestion({
           <Text style={styles.valueMax}>/10</Text>
         </Text>
       </View>
+
+      {hint ? (
+        <View style={styles.hint}>
+          <SFIcon icon={{ ios: 'applewatch', android: 'watch', web: 'watch' }} size={13} color={Colors.secondaryLabel} />
+          <Text style={styles.hintText}>{hint}</Text>
+        </View>
+      ) : null}
 
       <SegmentedSlider value={value} color={color} title={title} onChange={onChange} />
 
@@ -193,5 +203,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   scaleLabels: { flexDirection: 'row', justifyContent: 'space-between' },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: Spacing.sm },
+  hintText: { ...Type.footnote, color: Colors.secondaryLabel, flex: 1 },
   scaleText: { ...Type.caption1, color: Colors.secondaryLabel },
 });

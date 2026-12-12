@@ -94,7 +94,7 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
     name: 'Activitat física intensa',
     definition: 'Un dia clarament més actiu del que és habitual en tu, el dia anterior',
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
-    color: '#34C759', // same icon and colour as the "Activitat física" question of the check-in
+    color: '#34C759', // same icon and colour as the "Activitat física intensa" question of the check-in
   },
 };
 
@@ -177,13 +177,8 @@ export type HighFatigueEpisode = {
   sleepPrevZ: number | null;
   stressPrevZ: number | null;
   activityPrevZ: number | null;
-  /**
-   * Set when the input comes from the watch (Health Connect) instead of the slider: the measured value of the day
-   * before ("6 h 40 min", "4.230 passos", "VFC 32 ms", or "—" without watch data). Screens show it instead of "x/10".
-   */
-  sleepPrevText?: string;
+  /** Set when stress comes from the watch's HRV instead of the slider: the HRV of the day before ("VFC 32 ms", or "—"). */
   stressPrevText?: string;
-  activityPrevText?: string;
 };
 
 export type TriggerFactor = {

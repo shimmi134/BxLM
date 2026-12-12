@@ -3,7 +3,7 @@
  * Android): nothing is available, and the app keeps using the check-in sliders. Apple Health (HealthKit) would need its
  * own `health-connect.ios.ts` with the same functions.
  */
-import type { HealthAvailability, HealthDiagnostics, HealthLog, HealthMetric } from './types';
+import type { HealthAvailability, HealthDiagnostics, HealthLog, HealthRecord } from './types';
 
 export const HEALTH_SUPPORTED: boolean = false;
 
@@ -11,18 +11,18 @@ export async function getHealthAvailability(): Promise<HealthAvailability> {
   return 'unsupported';
 }
 
-/** Shows Health Connect's permission screen; returns the metrics the person allowed. */
-export async function requestHealthPermissions(): Promise<HealthMetric[]> {
+/** Shows Health Connect's permission screen; returns the record types the person allowed. */
+export async function requestHealthPermissions(): Promise<HealthRecord[]> {
   return [];
 }
 
-/** Metrics the app may read now (the person can change it in Health Connect at any time). */
-export async function getGrantedMetrics(): Promise<HealthMetric[]> {
+/** Record types the app may read now (the person can change it in Health Connect at any time). */
+export async function getGrantedRecords(): Promise<HealthRecord[]> {
   return [];
 }
 
-/** Daily summaries of `metrics` from local day `from` to the moment `to`. */
-export async function readHealthLog(_from: Date, _to: Date, _metrics: readonly HealthMetric[]): Promise<HealthLog> {
+/** Daily summaries of `records` from local day `from` to the moment `to`. */
+export async function readHealthLog(_from: Date, _to: Date, _records: readonly HealthRecord[]): Promise<HealthLog> {
   return {};
 }
 
@@ -33,9 +33,9 @@ export function openHealthSettings(): void {}
 export function openHealthConnectInStore(): void {}
 
 /**
- * Development check: asks for the read permissions (plus heart rate) and reports what Health Connect holds for the last
- * `days` days, which app wrote it, and the heart rate while asleep. Nothing is stored.
+ * Test builds: asks for the read permissions and reports what Health Connect holds for the last `days` days, which app
+ * wrote it, our sleep score per night and the minutes of heart rate and workouts per day. Nothing is stored.
  */
-export async function runHealthDiagnostics(_days: number): Promise<HealthDiagnostics> {
+export async function runHealthDiagnostics(_days: number, _age: number | null): Promise<HealthDiagnostics> {
   throw new Error('Health Connect només existeix a Android.');
 }
