@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 import { BottomTabInset, Colors, MaxContentWidth, Radius, Spacing, Tints, Type } from '@/constants/theme';
 
 /* ------------------------------ Screen ------------------------------ */
@@ -249,7 +249,7 @@ export function Badge({ label, color = Colors.orange, tint }: { label: string; c
   );
 }
 
-/** Marks screens whose numbers are placeholders until the model exists. */
+/** Marks screens that show the simulated demo patient. */
 export function ExampleDataBadge() {
   return <Badge label="Dades d'exemple" color="#B25000" tint={Tints.yellow} />;
 }

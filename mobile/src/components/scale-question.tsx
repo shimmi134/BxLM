@@ -5,7 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { IconTile } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 
 export function ScaleQuestion({
   icon,

@@ -8,7 +8,7 @@ import { ScaleQuestion } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
 import { Bar, Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 import { formatLongDate, formatTime, timeUntilTomorrow } from '@/lib/dates';
 import { useAppData, type CheckIn } from '@/lib/store';
 

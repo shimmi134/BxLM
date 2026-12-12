@@ -1,7 +1,8 @@
 /**
  * Screen 3 · "Els meus desencadenants": how much each factor affects this person and the high-fatigue
  * episodes with the conditions they happened in. Exportable as a PDF for the clinical team.
- * Numbers come from `getTriggersReport()` (example data) until the model exists.
+ * Numbers come from the personal model (`lib/forecast.ts` → `lib/risk-model.ts`). With few check-ins the person can load a
+ * simulated patient (demo mode) to see how it works.
  */
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
@@ -9,14 +10,20 @@ import Svg, { Line, Rect } from 'react-native-svg';
 
 import { Badge, Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
-import { getTriggersReport, strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/mock';
-import { formatLongDate, formatShortDate } from '@/lib/dates';
+import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
+import { formatLongDate, formatShortDate, parseDayKey } from '@/lib/dates';
 import { exportPdf } from '@/lib/export-pdf';
+import { getTriggersReport } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { buildTriggersReportHtml } from '@/lib/report-html';
+import { useAppData } from '@/lib/store';
 
 export default function TriggersScreen() {
-  const report = useMemo(() => getTriggersReport(), []);
+  const { checkIns, weatherLog, demo, setDemo, today } = useAppData();
+  const report = useMemo(
+    () => getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi'),
+    [checkIns, weatherLog, demo, today],
+  );
   const [exporting, setExporting] = useState(false);
   const factors = useMemo(() => [...report.factors].sort((a, b) => b.effect - a.effect), [report]);
 
@@ -38,7 +45,9 @@ export default function TriggersScreen() {
       eyebrow={`${formatShortDate(report.periodStart)} – ${formatShortDate(report.periodEnd)}`}
       title="Els meus desencadenants"
       subtitle="Com t'afecta cada factor i quan has tingut fatiga alta"
-      accessory={<ExampleDataBadge />}>
+      accessory={demo ? <ExampleDataBadge /> : undefined}>
+      <DemoCard demo={demo} daysLearnt={report.daysLearnt} onChange={setDemo} />
+
       <Card style={styles.kpis}>
         <Kpi value={`${report.daysLogged}`} label={`dies registrats de ${report.daysInPeriod}`} />
         <View style={styles.kpiDivider} />
@@ -63,7 +72,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Efecte: quants punts puja de mitjana la teva fatiga els dies que hi ha aquest factor. La temperatura és la d'aquell dia; el son, l'estrès i l'activitat són els que vas registrar el dia anterior.">
+        footer={`Efecte: quants punts afegeix el model a la teva fatiga quan hi ha el factor tal com es descriu. La temperatura és la d'aquell dia; el son, l'estrès i l'activitat són els que vas registrar el dia anterior. Els pesos surten d'un estudi amb 58 persones amb EM (ETH Zuric) i s'ajusten amb els teus registres (${report.daysLearnt} dies fins ara). «Efecte no clar» vol dir que encara no hi ha prou dades per saber-ho.`}>
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -87,6 +96,26 @@ export default function TriggersScreen() {
         </Card>
       </Section>
     </Screen>
+  );
+}
+
+/** Demo mode switch: with few check-ins, show a simulated patient so the model has something to learn from. */
+function DemoCard({ demo, daysLearnt, onChange }: { demo: boolean; daysLearnt: number; onChange: (on: boolean) => void }) {
+  if (!demo && daysLearnt >= 14) return null;
+  return (
+    <Card style={styles.demoCard}>
+      <Text style={Type.subheadline}>
+        {demo
+          ? 'Estàs veient un pacient simulat (120 dies inventats, sensible a la calor i al mal son) per veure com aprèn el model. Les teves dades es mantenen.'
+          : `El model encara té pocs dies teus per aprendre (${daysLearnt}). Pots veure com funciona amb un pacient simulat.`}
+      </Text>
+      <Button
+        title={demo ? 'Torna a les meves dades' : 'Mostra un pacient d’exemple'}
+        variant="tinted"
+        onPress={() => onChange(!demo)}
+        style={styles.demoButton}
+      />
+    </Card>
   );
 }
 
@@ -154,11 +183,15 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
         </View>
       </View>
       <View style={styles.conditions}>
-        <Condition label="Màxima" value={`${e.tMax} °C (${formatSigned(e.tMaxDelta, 0)})`} flagged={has('heat') || has('temp-change')} />
-        <Condition label="Mínima" value={`${e.tMin} °C`} flagged={has('cold')} />
-        <Condition label="Son dia ant." value={`${e.sleepPrev}/10`} flagged={has('sleep')} />
-        <Condition label="Estrès dia ant." value={`${e.stressPrev}/10`} flagged={has('stress')} />
-        <Condition label="Activitat dia ant." value={`${e.activityPrev}/10`} flagged={has('activity')} />
+        <Condition
+          label="Màxima"
+          value={e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` (${formatSigned(e.tMaxDelta, 0)})`}`}
+          flagged={has('heat') || has('temp-change')}
+        />
+        <Condition label="Mínima" value={e.tMin === null ? '—' : `${e.tMin} °C`} flagged={has('cold')} />
+        <Condition label="Son dia ant." value={e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`} flagged={has('sleep')} />
+        <Condition label="Estrès dia ant." value={e.stressPrev === null ? '—' : `${e.stressPrev}/10`} flagged={has('stress')} />
+        <Condition label="Activitat dia ant." value={e.activityPrev === null ? '—' : `${e.activityPrev}/10`} flagged={has('activity')} />
       </View>
       <View style={styles.chips}>
         {present.length ? (
@@ -182,7 +215,7 @@ function Condition({ label, value, flagged }: { label: string; value: string; fl
   );
 }
 
-/** Daily fatigue (bars, red when high) with the max temperature line on top. */
+/** Daily fatigue (bars, red when high). */
 function Timeline({ report }: { report: TriggersReport }) {
   const [width, setWidth] = useState(0);
   const H = 130;
@@ -236,6 +269,8 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 
 const styles = StyleSheet.create({
   kpis: { flexDirection: 'row', paddingVertical: Spacing.lg, marginBottom: Spacing.lg },
+  demoCard: { padding: Spacing.lg, gap: Spacing.sm, marginBottom: Spacing.lg },
+  demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
   kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
   kpiDivider: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },

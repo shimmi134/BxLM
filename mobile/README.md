@@ -21,33 +21,42 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 | Tab | File | Requirement | What it does |
 |---|---|---|---|
 | **Avui** | `src/app/index.tsx` | R1 | Daily check-in: fatigue, stress, sleep quality, physical activity (0–10 sliders). **One submission per day**: after sending it shows "Registre d'avui fet" until local midnight. Includes the safety card (new symptoms, fever or > 24 h → clinical team / 112). |
-| **Demà** | `src/app/dema.tsx` | R2 + R3 | Tomorrow's **real** max/min temperature for the person's location (Open-Meteo), expected fatigue, likely range, and **why**, step by step: usual level, then each factor present adds its points, then the result. This week's chart. |
-| **Desencadenants** | `src/app/desencadenants.tsx` | R3 | Effect of each of the six factors (points + uncertainty interval), how many high-fatigue days it was present on, and every high-fatigue day (≥ 7/10) with its conditions. **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`). |
+| **Demà** | `src/app/dema.tsx` | R2 + R3 | Tomorrow's **real** max/min temperature for the person's location (Open-Meteo), expected fatigue from the **personal model**, 80% range, risk of a high-fatigue day, and **why**, step by step: usual level, then each input adds (or takes away) its points, then the result. This week's chart from the person's check-ins. |
+| **Desencadenants** | `src/app/desencadenants.tsx` | R3 | The person's learnt effect of each of the six factors (points; "Efecte no clar" while the 90% interval still crosses zero), how many high-fatigue days it was present on, and every high-fatigue day (≥ 7/10) with its conditions (temperature of that day; sleep, stress and activity from the day before). **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`). With fewer than 14 learning days it offers a simulated demo patient. |
 | **Cost** | `src/app/cost.tsx` | R4 | Hidden cost while waiting for dependency benefits: application/resolution dates, expenses (one-off, weekly, monthly), informal-care hours × editable €/h. Shows total, cost per day, days vs 180 (law) and 60 (Pla CURA). |
 
-## The six factors
+## The model
 
-Only these are used anywhere in the app: **heat** (Tmax ≥ 28 °C), **sudden temperature change** (Tmax changes ≥ 5 °C vs the day
-before), **cold** (Tmin ≤ 5 °C), **poor sleep** (≤ 4/10), **high stress** (≥ 7/10), **intense physical activity** (≥ 8/10 the day
-before). Humidity and pressure are not used. Thresholds live in `THRESHOLDS` in `src/data/mock.ts` and are placeholders ⚠️.
+Tomorrow's fatigue = usual fatigue + Σ weight × input (Bayesian linear regression; full design and evidence in
+[`../docs/07-risk-model.md`](../docs/07-risk-model.md)).
+
+- **Inputs:** today's fatigue (it persists), sleep quality, stress and activity, each compared with the person's own last 28 days,
+  plus **sudden temperature change** (|ΔTmax| vs today), **heat** (°C of Tmax above 25 °C) and **cold** (°C of Tmin below 5 °C).
+  Humidity and pressure are not used.
+- **Starting weights:** `src/data/weights-population.json`, learnt from the ETH Zurich MS dataset (58 people with MS) by
+  `../model/train_population.py`. Don't edit it by hand; retrain instead.
+- **Learning:** `learnFromHistory()` rebuilds the person's weights from the stored check-ins + daily temperatures (every pair of
+  consecutive check-ins is one learning day). Nothing else is stored.
+- **Files:** `src/lib/risk-model.ts` (maths, no RN imports, checked against Python by `../model/ts/parityCheck.ts`),
+  `src/lib/forecast.ts` (screens' data + Catalan explanations), `src/data/factors.ts` (the six factors, thresholds, types),
+  `src/data/demo-patient.ts` (simulated patient for demos).
+- **Thresholds** in `THRESHOLDS` (`src/data/factors.ts`): heat/cold come from the model (25 °C / 5 °C). The check-in ones (sleep ≤ 4,
+  stress ≥ 7, activity ≥ 8) only flag conditions on high-fatigue days and are placeholders ⚠️.
 
 ## Weather
 
 `src/lib/weather.ts` asks for location permission, rounds the coordinates to 2 decimals (≈1 km) and calls
 `https://api.open-meteo.com/v1/forecast?daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=2`
-(today + tomorrow; today's max is needed for the sudden-change factor). No API key. If location is denied it uses Barcelona and
+(today + tomorrow; today's max is needed for the sudden-change factor). The Demà screen stores both days' max/min in `weatherLog` so the model can learn from them. No API key. If location is denied it uses Barcelona and
 says so. The town name comes from reverse geocoding on iOS/Android; on web it shows "la teva zona". Attribution
 "Open-Meteo.com" is shown (CC BY 4.0).
 
 ## What is real and what is example data
 
-- **Real logic:** daily check-in storage and the one-per-day rule (`src/lib/store.tsx`), tomorrow's temperature (`src/lib/weather.ts`),
-  hidden-cost calculation (`src/lib/cost.ts`),
-  PDF generation and sharing (`src/lib/export-pdf.ts`, `.web.ts` opens the browser print dialog).
-- **Example data / placeholder (`src/data/mock.ts`):** factor effects, usual fatigue level and high-fatigue episodes. `getForecast()`
-  is a placeholder that adds the example effect of each factor present tomorrow (real temperature + today's check-in) to the example
-  usual level. Screens show a "Dades d'exemple" badge. **The model team replaces `getForecast()` and `getTriggersReport()`** with real output of the same types
-  (`FatigueForecast`, `TriggersReport`); the screens should not need changes.
+- **Real:** check-in storage and the one-per-day rule (`src/lib/store.tsx`), tomorrow's temperature (`src/lib/weather.ts`), the
+  fatigue forecast and the triggers report (the model), hidden-cost calculation (`src/lib/cost.ts`), PDF generation and sharing.
+- **Example data:** only in **demo mode** (simulated patient, `src/data/demo-patient.ts`), switched on from Desencadenants. Screens
+  show a "Dades d'exemple" badge while it is on; the person's own check-ins are kept and win over the simulated ones.
 - "High fatigue" days are **not** called *brots* (relapses) anywhere: a relapse is out of scope and is referred to the clinical team.
 
 ## Privacy

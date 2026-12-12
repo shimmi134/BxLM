@@ -2,7 +2,7 @@
  * Hidden-cost metric (R4): out-of-pocket cost borne between the dependency-benefit application date
  * and the resolution date (or today, if the family is still waiting). See docs/04-hidden-cost.md.
  */
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 import { addDays, addMonths, dayKey, daysBetween, parseDayKey, startOfDay } from '@/lib/dates';
 
 export type ExpenseCategory = 'fisio' | 'transport' | 'material' | 'altres';

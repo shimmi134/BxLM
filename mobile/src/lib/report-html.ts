@@ -2,7 +2,7 @@
  * Builds the printable HTML (A4) of the triggers report for the clinical team.
  * The same HTML is turned into a PDF by expo-print (iOS/Android) or printed from the browser (web).
  */
-import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/mock';
+import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
 import { formatFullDate, formatShortDate } from '@/lib/dates';
 import { formatNumber, formatSigned } from '@/lib/format';
 
@@ -111,11 +111,11 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
   return `<tr>
     <td class="date">${WEEKDAY_SHORT[e.date.getDay()]} ${esc(formatShortDate(e.date))}</td>
     <td class="num"><span class="fat">${e.fatigue}</span></td>
-    ${cell(`${e.tMax} °C <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`, is('heat') || is('temp-change'))}
-    ${cell(`${e.tMin} °C`, is('cold'))}
-    ${cell(`${e.sleepPrev}/10`, is('sleep'))}
-    ${cell(`${e.stressPrev}/10`, is('stress'))}
-    ${cell(`${e.activityPrev}/10`, is('activity'))}
+    ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
+    ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
+    ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
+    ${cell(e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
+    ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;
 }
@@ -234,7 +234,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
     </tr></thead>
     <tbody>${factorRows}</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">Efecte: canvi mitjà de la fatiga (punts sobre 10) els dies que el factor és present, respecte dels dies que no ho és, tenint en compte la resta de factors. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior.</div>
+  <div class="muted small" style="margin-top:4px">Efecte: punts de fatiga (sobre 10) que el model afegeix quan el factor té la mida descrita, tenint en compte la resta de factors. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior. Model lineal bayesià: pesos inicials d'un estudi amb 58 persones amb EM (ETH Zuric, Zenodo 10497826) ajustats amb ${report.daysLearnt} dies d'aquest pacient.</div>
 
   <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
   <table>

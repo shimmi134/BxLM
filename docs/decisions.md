@@ -10,6 +10,24 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Model inside the Expo app; no 2-day forecast; drop night heart rate
+- **Decision:** the model runs in the app (`mobile/src/lib/risk-model.ts` + `forecast.ts`) and replaces the placeholders `getForecast()` /
+  `getTriggersReport()`. Example data now only appears in an opt-in simulated-patient demo mode. **No 2-day forecast** (no signal in the ETH data).
+  Night heart rate removed (a form can't capture it). Sudden temperature change = |ΔTmax| (the app's definition). The heat threshold is **25 °C**
+  (meteorological "summer day", the model's threshold), replacing the 28 °C placeholder.
+- **Why:** 2-day AUROC ≈ 0.5 for every variant (`docs/07-risk-model.md` §5b). One threshold for both the model and the screens.
+- **Alternatives considered:** a weather-only 2-day trend (dropped as not useful); keeping the 28 °C placeholder.
+- **Agreed by:** Marc. Miquel (app author): pending.
+
+## 2026-12-12: Prediction target and model family for the risk forecast
+- **Decision:** predict a **high-fatigue day** (possible pseudo-relapse day), defined as the day's mean fatigue VAS ≥ usual + 1.5 or ≥ 7, one day ahead.
+  Not relapses (out of scope: refer instead). Model: the team's weighted sum written as a **Bayesian linear regression** in fatigue points. Watch features
+  (sleep, steps, HRV stress; night heart rate dropped later the same day) plus weather (temperature change, heat, cold) plus optional one-tap fatigue. Starting weights come from the ETH
+  Zurich MS dataset with literature-based signs; personal weights update every day. Details: `docs/07-risk-model.md`.
+- **Why:** transparent (each term is in fatigue points), personalisable in closed form, honest about uncertainty. Logistic regression discriminated no better.
+- **Alternatives considered:** logistic regression on the yes/no label; a fixed absolute cut-off (≥ 6) as the label; unconstrained ETH weights (some point the opposite way to the literature).
+- **Agreed by:** Marc (proposal; pending the rest of the team).
+
 ## 2026-12-12: Six model factors; weather from Open-Meteo by location
 - **Decision:** the model and the app use only six factors: heat, sudden temperature change, cold, sleep, stress and physical
   activity. Humidity and pressure are dropped. Tomorrow's temperature (max/min) comes from the Open-Meteo forecast API for the

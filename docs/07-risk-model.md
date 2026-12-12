@@ -1,0 +1,156 @@
+# Next-day fatigue risk model (R2 + R3): design, starting weights and results
+
+Status 2026-12-12: Python trains it in [`model/`](../model). **It runs inside the Expo app** through [`mobile/src/lib/risk-model.ts`](../mobile/src/lib/risk-model.ts) (maths) and [`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts) (screens).
+Proposed by Marc (with Claude). See [`decisions.md`](decisions.md).
+
+## 1. What we predict, and what counts as a "bad day"
+
+The team first spoke of predicting *brotes* (relapses). **The challenge rules them out:** real relapses (> 24 h, new lesion)
+are referred to the clinical team, never predicted (brief, slide 4). What we predict is a **high-fatigue day (possible pseudo-relapse day)**:
+
+> **High-fatigue day** = the day's mean fatigue (VAS 1–10) is **≥ the person's usual level + 1.5 points**, or **≥ 7/10**, whichever comes first.
+
+Why this definition:
+- **Personal.** Some people live at 2/10 and others at 6/10, so a fixed cut-off like "≥ 6" would flag the same people every day. In the ETH data, "≥ 6" covers 18.8%
+  of MS days but only 33 of 60 people. The relative rule produces events in 43 people.
+- **Not too rare, not too common:** 12.1% of MS days in the ETH data (about one day in eight).
+- The **absolute ≥ 7** stops someone with high usual fatigue from never getting an alert.
+- **"Usual level"** is the person's mean fatigue. In training it is the leave-one-out mean of their days; in the app it is a rolling mean over the last 28 days,
+  starting from the population mean.
+- ⚠️ The 1.5-point margin is a team design choice, not a validated clinical threshold (we found no MCID for a daily fatigue VAS). It is a single constant
+  (`BAD_DAY_DELTA` in `risk_model.py`) and worth asking the mentors about.
+- **Red flags** (new symptoms, symptoms lasting > 24 h, or fever) skip the model and show a "contact your MS team" message (`red_flag_check`).
+
+## 2. The model: the team's weighted sum, made Bayesian
+
+The team's idea ("one weight per variable, then add them up") is kept exactly. It becomes a **Bayesian linear regression**:
+
+```
+predicted fatigue tomorrow = usual fatigue + Σ weight_j × feature_j
+risk = P(tomorrow ≥ usual + 1.5 or ≥ 7)      ← Normal predictive distribution
+```
+
+What this adds to a plain weighted sum:
+1. **Units people understand.** Each term is in *fatigue points*, so the explanation is the sum itself: "heat +2.1, temperature swing +0.9, short sleep +0.4".
+2. **Personal baselines.** Watch features are z-scores against the person's own history ("1.6 SD less sleep than usual for you"), as Moebus et al. 2024
+   did with per-participant normalisation. Weather features are in °C.
+3. **Weights that learn.** The population weights are the prior. Each new day updates the person's weights in closed form (conjugate Normal):
+   with few days the population dominates, and with many days the person's own data does. The app can show **"your triggers"**: each weight with a
+   90% interval next to the population value.
+4. **Honest uncertainty.** The predictive variance includes uncertainty about the weights, so a new user on an unusually hot day gets a wider forecast and
+   an explicit note: "we don't yet know how heat affects you".
+5. **Missing data is transparent.** If the watch wasn't worn, the feature is 0, meaning "as usual for you", and contributes nothing.
+
+We **also tested logistic regression** on the yes/no label. Discrimination was the same (AUROC 0.596 vs 0.595), but the linear version explains itself in fatigue points
+and its updates are exact and cheap, which matters on a phone.
+
+## 3. Variables (all known on the evening before)
+
+| Feature | Source | Definition |
+|---|---|---|
+| `fatigue_today` | App (one tap, ~2 s) | Today's fatigue minus usual. The model can run without it |
+| `sleep` | Watch or form | Last night's sleep hours, z vs personal history |
+| `activity` | Watch or form | Today's steps (log), or a 1–5 activity answer, as a z-score vs personal history |
+| `stress` | Watch or form | Daytime HRV (RMSSD, log, sign flipped: low HRV = stress), or a 1–5 stress answer, as a z-score vs personal history |
+| `temp_change` | Weather API | \|Tmax tomorrow − Tmax today\| in °C, the app's definition of a sudden change (variability: Chacko et al. 2021) |
+| `heat` | Weather API | max(0, Tmax tomorrow − 25 °C) (Uhthoff). The threshold is editable per person |
+| `cold` | Weather API | max(0, 5 °C − Tmin tomorrow) (cold intolerance: Christogianni et al.). The threshold is editable |
+
+**Watch or form.** Every input can come from a smartwatch (HealthKit / Health Connect) **or** from a quick form, because each is turned into a
+z-score against the person's own past answers. **Night heart rate (`resting_hr`) was removed on 2026-12-12**: a form can't capture it, and it started at 0
+anyway. ⚠️ The stress weight was learnt from HRV. Applying it to a 1–5 form answer assumes one personal SD has the same effect, which is untested.
+The one-tap fatigue rating is optional for predicting but needed for learning: no watch measures perceived fatigue (Moebus et al. 2024 found MS state fatigue hard to model).
+
+**Other ETH variables tested and not added** (one at a time, held-out people): night HRV, humidity, 24 h pressure change, daylight hours,
+temperature vs the 7-day mean. None improved RMSE by ≥ 0.002. Daylight gave AUROC +0.024 but no RMSE gain, so it was left out as likely noise.
+**Sleep of the coming night** (a *morning* refresh of the forecast) was the best extra: RMSE −0.006, AUROC +0.012. Good candidate for a v2 "morning update".
+Skin temperature (`rawBoard.objectTemp`) was not tested: it sits in the 0.9 GB part of the zip.
+
+## 4. Starting weights from the ETH Zurich dataset
+
+Data: Zenodo 10497826 (CC BY 4.0). 58 people with MS who had at least 5 rated days, giving 733 consecutive day pairs. Weather: Open-Meteo daily history for **Zurich**
+(the participants' homes are unknown ⚠️). Ridge strength was chosen by cross-validation grouped by person (λ = 300).
+
+| Feature | Unconstrained weight [90% CI over people] | **Starting weight** | Reading |
+|---|---|---|---|
+| fatigue_today | +0.132 [+0.091, +0.173] | **+0.133** | Clear persistence |
+| sleep | −0.026 [−0.073, +0.025] | **−0.024** | Right direction, weak |
+| activity | −0.004 [−0.050, +0.044] | **0** | Nothing |
+| stress | +0.032 [−0.020, +0.083] | **+0.033** | Right direction, weak |
+| temp_change | −0.032 [−0.049, −0.014] | **0** | Opposite to the literature → learnt per person |
+| heat | −0.051 [−0.110, +0.012] | **0** | Nothing / opposite → learnt per person |
+| cold | +0.004 [−0.006, +0.015] | **0** | Nothing |
+
+**Rule for starting weights:** a weight is accepted only in the direction the clinical literature predicts (`EXPECTED_SIGN`, with its sources in
+`risk_model.py`). This is a sign-constrained ridge (NNLS). If the ETH data shows nothing or the opposite, the weight **starts at 0** and has a wider prior
+(`LEARNABLE_PRIOR_SD`, a stated design choice), so it is learnt from the person's own days. Why: the ETH weather signal is unreliable for this purpose. Each person
+contributes only about 2 weeks, the location is assumed, and season is confounded with participant. We don't want to tell a patient "heat protects you"
+on that evidence. Out of sample, the constrained model scores the same as the free one (RMSE 1.024 vs 1.024, AUROC 0.601 vs 0.578).
+
+## 5. How well does it work? (be honest in the pitch)
+
+Held-out people, 10-fold, MS patients only ([`model/report_population.txt`](../model/report_population.txt)):
+
+| Model | RMSE (fatigue points) | AUROC (high-fatigue day) |
+|---|---|---|
+| "As usual" (no model) | 1.038 | 0.50 |
+| Fatigue today only | 1.022 | 0.61 |
+| Weather only | 1.036 | 0.46 |
+| Watch only (sleep, steps, HRV) | 1.040 | 0.51 |
+| Watch + weather | 1.038 | 0.48 |
+| **Full, shipped (sign-constrained)** | **1.024** | **0.60** |
+
+- **Next-day fatigue is hard to predict from population data.** Today's and tomorrow's deviations correlate at only r = 0.19 in the ETH data, which matches Moebus et al.
+  ("state fatigue harder to model in MS"). A population model gives modest discrimination (AUROC ~0.6).
+- **Personalising** didn't improve error *within the ETH data* (RMSE 0.988 without updating, 0.997 with). Two weeks of noisy ratings per person are too few.
+  The mechanism pays off over months. The demo ([`model/demo_personalisation.py`](../model/demo_personalisation.py)) shows it on a **simulated** heat-sensitive patient
+  with real Barcelona 2025 weather: the heat weight stays near 0 through the spring (few hot days), reaches +0.28 by day 90 and +0.24 by day 150 (true value +0.25).
+- **Pitch framing:** "population knowledge gives the starting point; *your* pattern is learnt from your own days, and the app tells you how sure it is". This matches
+  the brief's "learn each patient's individual pattern".
+
+## 5b. Two days ahead: tested and dropped (2026-12-12)
+Trained on fatigue at D+2 with the same features, every variant scored around chance (AUROC 0.45–0.51, RMSE equal to "as usual"), and persistence fell to
++0.001 per point. **There is no 2-day forecast in the app.** The code and outputs were removed; re-adding a `horizon` to `make_pairs` reproduces the test.
+
+## 5c. In the Expo app
+- **[`mobile/src/lib/risk-model.ts`](../mobile/src/lib/risk-model.ts)**: the model in plain TypeScript (no React Native imports). It holds `createPersonalState`,
+  `update` (exact Bayesian update), `predict`, `buildFeatures`, `learnFromHistory` and `weightTable`.
+- **[`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts)**: `getForecast()` for the Demà screen and `getTriggersReport()` for Desencadenants and the PDF. They return
+  the same types the prototype's placeholders returned (`mobile/src/data/factors.ts`). All explanation text is in Catalan.
+- **Learning without extra state:** the personal model is rebuilt from the stored check-ins and the daily temperatures each time
+  (`learnFromHistory`: every pair of consecutive check-ins is one learning day). The Demà screen saves today's and tomorrow's max/min temperature
+  (`weatherLog` in `store.tsx`) so the model can learn from them the next day.
+- **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 28 days. ⚠️ The ETH weights
+  for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
+- **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
+- **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
+  and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.
+- **Check it matches Python:** `python model/ts/make_parity_fixture.py`, then `npx tsx model/ts/parityCheck.ts` from the repo root.
+
+## 6. How to run it
+
+```bash
+python -m venv .venv && .venv/Scripts/pip install -r requirements.txt     # Windows; use .venv/bin on macOS/Linux
+# 1. ETH data: download Dataset.zip from https://zenodo.org/records/10497826 (2.95 GB), or extract only the small files
+#    (fatigueVAS, hrv_segments, everion_walks, Patient_health_info.xlsx, ~50 MB) into data/raw/eth/Dataset/<user>/...
+# 2. Weather (Zurich, for training):
+curl -o data/external/openmeteo_zurich_2019_2021.json "https://archive-api.open-meteo.com/v1/archive?latitude=47.37&longitude=8.55&start_date=2019-09-01&end_date=2021-09-15&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,apparent_temperature_max,relative_humidity_2m_mean,pressure_msl_mean,daylight_duration&timezone=Europe%2FZurich"
+#    Weather (Barcelona, for the demo):
+curl -o data/external/openmeteo_barcelona_2025.json "https://archive-api.open-meteo.com/v1/archive?latitude=41.39&longitude=2.17&start_date=2025-04-01&end_date=2025-08-31&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean&timezone=Europe%2FMadrid"
+python model/build_eth_daily.py        # -> data/processed/eth_daily.csv (git-ignored)
+python model/train_population.py       # -> model/weights_population.json + mobile/src/data/weights-population.json + report
+python model/demo_personalisation.py   # set PYTHONIOENCODING=utf-8 on Windows
+```
+
+## 7. ETH dataset notes (useful for whoever touches it next)
+- `hrv_segments.csv` already contains **sleep**: `wake_up` / `sleep` timestamps and `hours_slept` (the length of the night ending at `wake_up`), a
+  `status` of sleep/wake/unknown, and `steps`. You don't need the 1 Hz `algo1` files to get sleep.
+- Daily steps come from `everion_walks.csv` (sum of `steps`). A day with fewer than 12 good HRV segments is treated as "watch not worn".
+- Fatigue: 4,857 ratings, 95 people (60 MS, 34 controls, 1 unknown), about 13 days each and about 4 ratings a day, from 2019-09 to 2021-09.
+- `stress.csv` / `tiredness.csv` (self-reports) exist for only 14 / 11 people, so they're not used.
+- `Patient_health_info.xlsx` sheets: Demographics (group, MS type, EDSS, age), EDSS (functional systems), PROMED scores (FSMC fatigue, NHPT, grip), medication (with an `influences_hrv` flag).
+
+## Sources
+- ETH data: Zenodo 10497826 · Moebus et al., *iScience* 2024;27(2):108965 · Gashi et al., *npj Digit Med* 2024. See [`02-datasets.md`](02-datasets.md) §1.3.
+- Signs: see `EXPECTED_SIGN` in [`model/risk_model.py`](../model/risk_model.py) and [`03-domain-background.md`](03-domain-background.md).
+- Weather: Open-Meteo (CC BY 4.0), "Weather data by Open-Meteo.com".

@@ -1,0 +1,69 @@
+{
+  "source": "ETH Zurich MS dataset, Zenodo 10497826 (CC BY 4.0); Gashi et al. 2024; Moebus et al. 2024",
+  "population": "58 people with MS, 733 day pairs",
+  "target": "tomorrow's mean fatigue VAS (1-10) minus the person's usual (mean) fatigue",
+  "bad_day": "fatigue >= usual + 1.5 or >= 7.0",
+  "heat_threshold_c": 25.0,
+  "cold_threshold_c": 5.0,
+  "population_usual_fatigue": 4.025482906317804,
+  "ridge_lambda": 300,
+  "noise_sd": 1.0182472578252122,
+  "weights": {
+    "fatigue_today": 0.13323680993923442,
+    "sleep": -0.023898235346127283,
+    "activity": 0.0,
+    "stress": 0.03277167005616255,
+    "temp_change": 0.0,
+    "heat": 0.0,
+    "cold": 0.0
+  },
+  "weights_unconstrained": {
+    "fatigue_today": 0.13099688058273246,
+    "sleep": -0.02481781089212659,
+    "activity": -0.0035776665083936555,
+    "stress": 0.030962586532405745,
+    "temp_change": -0.031993888097035024,
+    "heat": -0.049719340084037035,
+    "cold": 0.006200094298753763
+  },
+  "weights_unconstrained_ci90": {
+    "fatigue_today": [
+      0.0902763869102773,
+      0.17064367473922354
+    ],
+    "sleep": [
+      -0.07090108176152073,
+      0.025024957484108823
+    ],
+    "activity": [
+      -0.04887590468257143,
+      0.04478923538092678
+    ],
+    "stress": [
+      -0.021744542104640305,
+      0.08128199826121851
+    ],
+    "temp_change": [
+      -0.04901151041172864,
+      -0.014447633445168138
+    ],
+    "heat": [
+      -0.1087522170801196,
+      0.012758994817837328
+    ],
+    "cold": [
+      -0.003282552265950405,
+      0.01606393722610143
+    ]
+  },
+  "prior_sd": {
+    "fatigue_today": 0.09514764969688519,
+    "sleep": 0.11261082657269521,
+    "activity": 0.2,
+    "stress": 0.1179633749593231,
+    "temp_change": 0.15,
+    "heat": 0.2,
+    "cold": 0.1
+  },
+  "weather_note": "Weather joined for Zurich (47.37N, 8.55E, Open-Meteo); participants' homes are unknown."
+}

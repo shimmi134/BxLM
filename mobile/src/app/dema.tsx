@@ -1,32 +1,42 @@
 /**
  * Screen 2 · "Demà": expected fatigue for tomorrow and the reasons behind it (R2 + R3).
- * Tomorrow's temperature is real (Open-Meteo, person's coarse location). The fatigue number comes from the placeholder
- * `getForecast()` in data/mock.ts until the model team plugs in the real model.
+ * Tomorrow's temperature is real (Open-Meteo, person's coarse location). The fatigue number and its explanation come from
+ * the personal model (`lib/forecast.ts` → `lib/risk-model.ts`, docs/07-risk-model.md).
  */
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { FatigueRing } from '@/components/fatigue-ring';
 import { Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing, Tints, Type, fatigueColor, fatigueLabel } from '@/constants/theme';
-import { getForecast, getTriggersReport, type FatigueForecast, type Icon } from '@/data/mock';
-import { addDays, dayKey, formatLongDate, startOfDay, weekdayInitial } from '@/lib/dates';
+import type { FatigueForecast, Icon } from '@/data/factors';
+import { addDays, dayKey, formatLongDate, parseDayKey, startOfDay, weekdayInitial } from '@/lib/dates';
+import { getForecast } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { useAppData } from '@/lib/store';
 import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
 export default function TomorrowScreen() {
-  const { todayCheckIn, checkIns, today } = useAppData();
+  const { todayCheckIn, checkIns, today, weatherLog, recordWeather, demo } = useAppData();
   const weather = useTomorrowWeather(today);
+
+  // Keep today's and tomorrow's temperatures: tomorrow the model learns from them.
+  useEffect(() => {
+    const w = weather.weather;
+    if (!w) return;
+    const tomorrow = dayKey(addDays(parseDayKey(today), 1));
+    recordWeather({ [today]: { tMax: w.tMaxToday, tMin: w.tMinToday }, [tomorrow]: { tMax: w.tMaxTomorrow, tMin: w.tMinTomorrow } });
+  }, [weather.weather, today, recordWeather]);
+
   const forecast = useMemo(
-    () => getForecast({ weather: weather.weather, checkIn: todayCheckIn }),
-    [weather.weather, todayCheckIn],
+    () => getForecast({ weather: weather.weather, todayKey: today, checkIns, weatherLog }),
+    [weather.weather, today, checkIns, weatherLog],
   );
   const color = fatigueColor(forecast.expected);
 
   return (
-    <Screen eyebrow={formatLongDate(forecast.date)} title="Demà" accessory={<ExampleDataBadge />}>
+    <Screen eyebrow={formatLongDate(forecast.date)} title="Demà" accessory={demo ? <ExampleDataBadge /> : undefined}>
       {!todayCheckIn ? (
         <View style={styles.banner}>
           <SFIcon icon={{ ios: 'info.circle.fill', android: 'info', web: 'info' }} size={20} color="#B25000" />
@@ -64,7 +74,11 @@ export default function TomorrowScreen() {
             icon={{ ios: 'person.fill', android: 'person', web: 'person' }}
             iconColor={Colors.gray}
             title="La teva fatiga habitual"
-            detail="El teu nivell normal, segons els teus registres."
+            detail={
+              forecast.daysOfData >= 5
+                ? 'La mitjana dels teus últims registres.'
+                : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM.'
+            }
             valueText={formatNumber(forecast.baseline, 1)}
             from={0}
             to={forecast.baseline}
@@ -81,7 +95,7 @@ export default function TomorrowScreen() {
                   title={reason.title}
                   detail={reason.detail}
                   valueText={formatSigned(reason.contribution)}
-                  valueColor={Colors.red}
+                  valueColor={reason.contribution > 0 ? Colors.red : Colors.green}
                   from={from}
                   to={from + reason.contribution}
                   barColor={reason.color}
@@ -94,7 +108,7 @@ export default function TomorrowScreen() {
               <Separator inset={57} />
               <View style={styles.noFactors}>
                 <SFIcon icon={{ ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' }} size={18} color={Colors.green} />
-                <Text style={[Type.subheadline, { flex: 1 }]}>Demà no hi ha cap factor que t&apos;acostumi a cansar més.</Text>
+                <Text style={[Type.subheadline, { flex: 1 }]}>Cap factor mou la previsió de demà.</Text>
               </View>
             </>
           ) : null}
@@ -137,7 +151,11 @@ export default function TomorrowScreen() {
 }
 
 function ExplanationFooter({ forecast }: { forecast: FatigueForecast }) {
-  const notes = ['Partim de la teva fatiga habitual i hi sumem el que cada factor present demà t’ha afegit de mitjana fins ara.'];
+  const notes = [
+    'Partim de la teva fatiga habitual i hi sumem el pes de cada factor. Els pesos surten d’un estudi amb 58 persones amb EM ' +
+      `(ETH Zuric) i s’ajusten amb els teus registres: de moment, ${forecast.daysLearnt} ${forecast.daysLearnt === 1 ? 'dia' : 'dies'}.`,
+  ];
+  if (forecast.uncertainty) notes.push(forecast.uncertainty);
   if (forecast.missing.includes('temperatura')) {
     notes.push('Sense la temperatura de demà no podem tenir en compte la calor, el fred ni els canvis bruscos.');
   }
@@ -246,14 +264,22 @@ function Step({
         <Text style={[styles.stepValue, { color: valueColor }, total && { fontSize: 28 }]}>{valueText}</Text>
       </View>
       <View style={[styles.stepTrack, total && { height: 14, borderRadius: 7 }]}>
-        {from > 0 ? <View style={[styles.stepBar, { left: 0, width: `${pct(from)}%`, backgroundColor: '#D1D1D6' }]} /> : null}
-        <View style={[styles.stepBar, { left: `${pct(from)}%`, width: `${pct(to) - pct(from)}%`, backgroundColor: barColor }]} />
+        {Math.min(from, to) > 0 ? (
+          <View style={[styles.stepBar, { left: 0, width: `${pct(Math.min(from, to))}%`, backgroundColor: '#D1D1D6' }]} />
+        ) : null}
+        <View
+          style={[
+            styles.stepBar,
+            { left: `${pct(Math.min(from, to))}%`, width: `${Math.abs(pct(to) - pct(from))}%`, backgroundColor: barColor },
+            to < from && { opacity: 0.45 },
+          ]}
+        />
       </View>
     </View>
   );
 }
 
-/** Six past days (example data), today (real check-in if done) and tomorrow (forecast with its range). */
+/** Six past days and today (check-ins; empty if not logged) and tomorrow (forecast with its range). */
 function WeekChart({
   forecast,
   todayFatigue,
@@ -265,13 +291,10 @@ function WeekChart({
 }) {
   const days = useMemo(() => {
     const today = startOfDay(new Date());
-    const report = getTriggersReport(today);
-    const past = report.daily.slice(-7, -1).map((d) => ({
-      date: d.date,
-      // A real check-in for that day wins over the example value.
-      value: checkIns[dayKey(d.date)]?.fatigue ?? d.fatigue,
-      kind: 'past' as const,
-    }));
+    const past = [6, 5, 4, 3, 2, 1].map((ago) => {
+      const date = addDays(today, -ago);
+      return { date, value: checkIns[dayKey(date)]?.fatigue ?? null, kind: 'past' as const };
+    });
     return [
       ...past,
       { date: today, value: todayFatigue, kind: 'today' as const },
@@ -323,7 +346,7 @@ function WeekChart({
         ))}
       </View>
       <Label style={{ marginTop: Spacing.sm }}>
-        Demà es mostra més clar, amb l&apos;interval probable. Els dies anteriors són dades d&apos;exemple.
+        Demà es mostra més clar, amb l&apos;interval probable (80%). Els dies sense registre surten buits.
       </Label>
     </View>
   );

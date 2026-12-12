@@ -1,0 +1,39 @@
+Pairs (day D -> D+1): 1154 total, 733 from 58 people with MS
+High-fatigue days (>= usual + 1.5 or >= 7.0): 12.1% of MS days
+
+Ridge strength chosen by person-grouped CV: lambda = 300
+
+Out-of-sample (people held out, 10-fold), MS patients:
+model                                           RMSE    MAE  AUROC
+0. usual level only (predict 'as usual')       1.038  0.804  0.500
+1. fatigue today only (persistence)            1.022  0.795  0.608
+2. weather only                                1.035  0.795  0.453
+3. watch only                                  1.040  0.806  0.510
+4. watch + weather (no self-report)            1.037  0.797  0.463
+5. FULL model (all 7 features)                 1.023  0.789  0.565
+6. FULL, signs fixed by literature (SHIPPED)   1.024  0.798  0.601
+
+Candidate extra variables (added one at a time to the full model):
+  + night_hrv        RMSE 1.023 (+0.000)  AUROC 0.569 (+0.004)
+  + humidity         RMSE 1.023 (+0.000)  AUROC 0.563 (-0.003)
+  + pressure_change  RMSE 1.022 (-0.001)  AUROC 0.569 (+0.004)
+  + daylight         RMSE 1.022 (-0.001)  AUROC 0.606 (+0.041)
+  + temp_vs_week     RMSE 1.024 (+0.001)  AUROC 0.568 (+0.003)
+  + sleep_tonight    RMSE 1.017 (-0.006)  AUROC 0.585 (+0.019)
+
+Logistic regression on the yes/no label instead: AUROC 0.561
+
+Weights in fatigue points per unit (noise sd = 1.02). 'free' = unconstrained ridge with 90% bootstrap CI over people; 'start' = shipped starting weight (literature sign enforced):
+  fatigue_today  free +0.131 [+0.090, +0.171]   start +0.133   supported
+  sleep          free -0.025 [-0.071, +0.025]   start -0.024   CI crosses 0 -> weak evidence
+  activity       free -0.004 [-0.049, +0.045]   start +0.000   CI crosses 0 -> weak evidence, start at 0
+  stress         free +0.031 [-0.022, +0.081]   start +0.033   CI crosses 0 -> weak evidence
+  temp_change    free -0.032 [-0.049, -0.014]   start +0.000   opposite to literature -> start at 0
+  heat           free -0.050 [-0.109, +0.013]   start +0.000   CI crosses 0 -> weak evidence, start at 0
+  cold           free +0.006 [-0.003, +0.016]   start +0.000   CI crosses 0 -> weak evidence
+
+Personalisation (update day by day, predict future days only; RMSE from day 4 on):
+  prior spread x0.0  RMSE 0.987   <- population weights, never updated
+  prior spread x0.5  RMSE 0.996
+  prior spread x1.0  RMSE 1.025
+  prior spread x2.0  RMSE 1.110

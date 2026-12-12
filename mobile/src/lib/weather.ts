@@ -9,7 +9,7 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 
-import type { TomorrowWeather } from '@/data/mock';
+import type { TomorrowWeather } from '@/data/factors';
 import { dayKey } from '@/lib/dates';
 
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
@@ -66,8 +66,8 @@ export async function fetchTemperatures(latitude: number, longitude: number) {
   };
   const max = json.daily?.temperature_2m_max ?? [];
   const min = json.daily?.temperature_2m_min ?? [];
-  if (max[0] == null || max[1] == null || min[1] == null) throw new Error('Falten dades de temperatura');
-  return { tMaxToday: max[0], tMaxTomorrow: max[1], tMinTomorrow: min[1] };
+  if (max[0] == null || max[1] == null || min[0] == null || min[1] == null) throw new Error('Falten dades de temperatura');
+  return { tMaxToday: max[0], tMinToday: min[0], tMaxTomorrow: max[1], tMinTomorrow: min[1] };
 }
 
 export async function getTomorrowWeather(): Promise<TomorrowWeather> {

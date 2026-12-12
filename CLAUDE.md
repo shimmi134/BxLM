@@ -25,8 +25,8 @@ Team of four: **Sami, Marc, Miquel, Guillem**. Each runs their own Claude on thi
 
 ## Working rules for Claude in this repo
 - **Current phase (2026-12-12): first prototype.** `mobile/` holds an Expo app (4 tabs: check-in, tomorrow's forecast,
-  triggers + PDF, hidden cost); read `mobile/README.md` and `mobile/AGENTS.md` before touching it. Forecast and triggers are
-  example data in `mobile/src/data/mock.ts`; no model code exists yet. Ask the teammate before starting new code.
+  triggers + PDF, hidden cost); read `mobile/README.md` and `mobile/AGENTS.md` before touching it. The risk model is trained in
+  `model/` (Python) and runs in the app from `mobile/src/lib/risk-model.ts` (see `docs/07-risk-model.md`). Ask the teammate before starting new code.
 - **Every number needs a source.** Use the figures and citations in `docs/`; never invent statistics. Mark anything unverified with ⚠️.
 - Respect the scope rule above. Never present the tool as diagnosing relapses; ambient temperature is only a *proxy* for core temperature.
 - When you learn something new and useful (dataset schema, mentor answers, new papers), **write it into the matching `docs/` file** with

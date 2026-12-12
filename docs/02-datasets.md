@@ -131,8 +131,7 @@ use the sources in section 2.
     `apparent_temperature_min`, `sunrise`, `sunset`, `daylight_duration`, `sunshine_duration`, `precipitation_sum`,
     `rain_sum`, `snowfall_sum`, `precipitation_hours`, `wind_speed_10m_max`, `wind_gusts_10m_max`,
     `wind_direction_10m_dominant`, `shortwave_radiation_sum`, `et0_fao_evapotranspiration`, `weather_code`.
-    Daily means such as `temperature_2m_mean`, `relative_humidity_2m_mean` and `pressure_msl_mean` appear on the page
-    but **their exact API names were not confirmed**. Check before relying on them, or aggregate from hourly.
+    Daily means `temperature_2m_mean`, `relative_humidity_2m_mean` and `pressure_msl_mean` **work** in the archive API (tested 2026-12-12).
   - **Hourly variables:** `temperature_2m`, `apparent_temperature`, `relative_humidity_2m`, `dew_point_2m`,
     `pressure_msl`, `surface_pressure`, `cloud_cover`, `shortwave_radiation`, `sunshine_duration`, `wind_speed_10m`,
     `precipitation`, `vapour_pressure_deficit`, `is_day`, …

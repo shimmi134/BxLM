@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SFIcon } from '@/components/ui';
 import { Colors, Fonts, MaxContentWidth } from '@/constants/theme';
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 
 const TABS: { name: string; href: '/' | '/dema' | '/desencadenants' | '/cost'; label: string; icon: Icon }[] = [
   { name: 'index', href: '/', label: 'Avui', icon: { ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' } },
