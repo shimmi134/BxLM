@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { Colors, Ink, Spacing, Type } from '@/constants/theme';
+import { Colors, Ink, Type } from '@/constants/theme';
 
 const PADDING = 4;
 const GAP = 4;
@@ -94,7 +94,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.card,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(0, 0, 0, 0.08)',
-    marginBottom: Spacing.lg,
   },
   highlight: {
     position: 'absolute',

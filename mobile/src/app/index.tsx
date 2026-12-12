@@ -274,7 +274,6 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
           variant="plain"
           title="Esborra el registre d'avui (només en desenvolupament)"
           onPress={resetTodayCheckIn}
-          style={{ marginBottom: Spacing.lg }}
         />
       ) : null}
     </>
@@ -293,8 +292,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.separator,
   },
-  submit: { marginTop: -Spacing.md, marginBottom: Spacing.xxl, gap: Spacing.sm },
-  doneCard: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm, marginBottom: Spacing.xxl - 4 },
+  submit: { gap: Spacing.sm },
+  doneCard: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm },
   doneIcon: { marginBottom: Spacing.xs },
   center: { textAlign: 'center' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 12 },
