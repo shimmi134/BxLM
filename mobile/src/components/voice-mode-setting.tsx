@@ -1,5 +1,5 @@
 /**
- * "Veu" section on the Avui tab: a button to start "Mode veu" (where speech recognition works: development build or a
+ * "Veu" section in Configuració: a button to start "Mode veu" (where speech recognition works: development build or a
  * browser with speech recognition), and the opt-in switch to start it by saying "Mode veu" (only where the phone can
  * listen for the phrase with Vosk: not in Expo Go or on the web). The switch is off by default.
  */

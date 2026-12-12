@@ -1,6 +1,6 @@
 /**
  * "Mode veu": use the whole app by voice (docs/09-voice-capture.md §10). Started by saying "Mode veu" (opt-in, listened
- * for on the phone with Vosk, offline: wake.ts) or with the button on Avui. In Mode veu the app says which screen you are
+ * for on the phone with Vosk, offline: wake.ts) or with the button in Configuració. In Mode veu the app says which screen you are
  * on, what it shows and what you can do; you answer by voice to change tab, hear an option or do the check-in
  * (session.ts, screens.ts, commands.ts).
  *
