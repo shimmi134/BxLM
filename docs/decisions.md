@@ -13,7 +13,10 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 ## 2026-12-12: Relapse question in the check-in; pseudo-relapse risk on Demà
 - **Decision:** the check-in adds one yes/no: "new symptoms, or worse and lasting more than 24 h?" (possible relapse). "Yes" → Avui and
   Demà show "Podria ser un brot" (clinical team / 112), no forecast that day, and the day is left out of the model's learning, usual fatigue
-  and baselines; Historial and the PDF list those days apart, never as high-fatigue days. Demà's hero adds "Risc de pseudobrot" (baix /
+  and baselines; Historial and the PDF list those days apart, never as high-fatigue days. Update (same day): the 30 days after the last
+  "yes" are left out too (recovery; McDonald 2010: symptoms within 30 days of onset are the same relapse; ⚠️ counting from the last "yes"
+  is our choice), and Demà says until when the app is not learning. The recovery ends earlier when fatigue is back near its pre-relapse
+  level (≤ pre-relapse mean + 0.5) for 3 logged days in a row ⚠️ team choice. Demà's hero adds "Risc de pseudobrot" (baix /
   moderat / alt from the probability of a high-fatigue day: < 20%, 20–50%, ≥ 50% ⚠️ team choice). The high-fatigue (pseudo-relapse) day
   keeps the combined rule ≥ usual + 1.5 or ≥ 7.
 - **Why:** the brief separates relapses (> 24 h, new lesion: not predictable, refer) from pseudo-relapses (< 24 h, triggered: predict).

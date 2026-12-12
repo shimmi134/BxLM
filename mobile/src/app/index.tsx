@@ -9,7 +9,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 
 import { ConsentSheet } from '@/components/consent-sheet';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
-import { RelapseAlert, SafetyCard } from '@/components/safety-card';
+import { RelapseAlert } from '@/components/relapse-alert';
 import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
@@ -82,7 +82,6 @@ export default function TodayScreen() {
   return (
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
-      <SafetyCard />
       <Section title="Privacitat">
         <Card>
           <Row

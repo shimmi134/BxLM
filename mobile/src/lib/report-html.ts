@@ -6,6 +6,7 @@ import { inkOf, withAlpha } from '@/constants/palette';
 import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
 import { formatFullDate, formatShortDate } from '@/lib/dates';
 import { formatNumber, formatSigned } from '@/lib/format';
+import { RECOVERY_NORMAL_RUN, RELAPSE_RECOVERY_DAYS } from '@/lib/risk-model';
 
 function esc(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -264,7 +265,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
       ? `<h2>Dies amb possibles símptomes de brot</h2>
   <p class="small">El pacient va indicar símptomes nous, o que van empitjorar i van durar més de 24 hores, aquests dies: <b>${report.relapseDays
     .map((d) => esc(formatShortDate(d)))
-    .join(', ')}</b>. No compten com a episodis de fatiga alta i el model no n'aprèn. Requereixen valoració clínica.</p>`
+    .join(', ')}</b>. Aquests dies i la recuperació posterior (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell previ al brot durant ${RECOVERY_NORMAL_RUN} dies seguits${report.recoveryDaysLogged ? `; ${report.recoveryDaysLogged} dies registrats en aquest període` : ''}) no compten com a episodis de fatiga alta i el model no n'aprèn. Requereixen valoració clínica.</p>`
       : ''
   }
 

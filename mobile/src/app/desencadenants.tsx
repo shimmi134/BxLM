@@ -23,6 +23,7 @@ import {
 import { formatLongDate, formatShortDate, parseDayKey } from '@/lib/dates';
 import { exportPdf } from '@/lib/export-pdf';
 import { getTriggersReport } from '@/lib/forecast';
+import { RELAPSE_RECOVERY_DAYS } from '@/lib/risk-model';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { buildTriggersReportHtml } from '@/lib/report-html';
 import { useAppData } from '@/lib/store';
@@ -142,7 +143,7 @@ export default function TriggersScreen() {
       {report.relapseDays.length ? (
         <Section
           title="Possibles brots"
-          footer="Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.">
+          footer={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
           <Card>
             {report.relapseDays.map((d, i) => (
               <View key={d.toISOString()}>

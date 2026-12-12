@@ -187,6 +187,8 @@ export type HighFatigueEpisode = {
   usual: number;
   /** True when the person reported possible relapse symptoms that day (then it is not a high-fatigue episode). */
   relapse: boolean;
+  /** True within RELAPSE_RECOVERY_DAYS after a possible-relapse day: not a high-fatigue episode, not learnt from. */
+  recovery: boolean;
   /** True while the person had fewer than 5 rated days before that date, so `usual` is the population mean. */
   usualFromPopulation: boolean;
   /** Fatigue logged the day before, and the usual level then (null = not logged). */
@@ -248,6 +250,8 @@ export type TriggersReport = {
   episodes: HighFatigueEpisode[];
   /** Days in the period with possible relapse symptoms, newest first: not counted as high-fatigue days, not learnt from. */
   relapseDays: Date[];
+  /** Logged days in the period that fell in a relapse's recovery (left out like the relapse days). */
+  recoveryDaysLogged: number;
   daily: DailyPoint[];
 };
 

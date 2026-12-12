@@ -9,7 +9,7 @@ import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewSty
 import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 
 import { FatigueRing } from '@/components/fatigue-ring';
-import { RelapseAlert } from '@/components/safety-card';
+import { RelapseAlert } from '@/components/relapse-alert';
 import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
 import {
@@ -20,8 +20,9 @@ import {
   type ForecastReason,
   type TomorrowWeather,
 } from '@/data/factors';
-import { weekdayInitial } from '@/lib/dates';
-import { CONFIDENCE_DAYS, getForecast, getUsualFatigue, getWeek, type WeekDay } from '@/lib/forecast';
+import { formatShortDate, weekdayInitial } from '@/lib/dates';
+import { RECOVERY_NORMAL_RUN } from '@/lib/risk-model';
+import { CONFIDENCE_DAYS, getForecast, getRelapseRecovery, getUsualFatigue, getWeek, type WeekDay } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { useAppData } from '@/lib/store';
 
@@ -36,9 +37,21 @@ export default function TomorrowScreen() {
   );
   const usual = useMemo(() => getUsualFatigue(checkIns, weatherLog, today), [checkIns, weatherLog, today]);
   const week = useMemo(() => getWeek(checkIns, weatherLog, today, forecast), [checkIns, weatherLog, today, forecast]);
+  const recovery = useMemo(() => getRelapseRecovery(checkIns, today), [checkIns, today]);
 
   return (
     <Screen title="Demà" accessory={demo ? <ExampleDataBadge /> : undefined}>
+      {recovery ? (
+        <Card style={styles.recovery}>
+          <SFIcon icon={{ ios: 'info.circle.fill', android: 'info', web: 'info' }} size={20} color={Colors.indigo} />
+          <Text style={[Type.footnote, { flex: 1 }]}>
+            El dia {formatShortDate(recovery.lastRelapse, false)} vas indicar símptomes d&apos;un possible brot. Fins al dia{' '}
+            {formatShortDate(recovery.until, false)} l&apos;app no aprèn dels teus registres, perquè la recuperació d&apos;un brot no és un
+            pseudobrot. Si abans la teva fatiga torna al nivell d&apos;abans del brot durant {RECOVERY_NORMAL_RUN} dies seguits, tornarà a
+            aprendre.
+          </Text>
+        </Card>
+      ) : null}
       {todayCheckIn?.relapseSymptoms ? (
         <RelapseAlert />
       ) : forecast ? (
@@ -357,6 +370,7 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  recovery: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, marginBottom: Spacing.lg },
   pseudo: { alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: Spacing.sm, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.separator },
   pseudoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   waiting: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
