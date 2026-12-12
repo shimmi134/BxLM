@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  FATAL_MESSAGES,
   checkRelapse,
   checkScore,
   echoScore,
@@ -19,7 +20,7 @@ import {
   type CheckInValues,
 } from '@/lib/voice/dialogue';
 import { CONTEXTUAL_STRINGS, firstParsed, parseScore, parseScoreCheck, parseYesNo } from '@/lib/voice/parse';
-import { listenOnce, requestVoicePermission, say, stopVoice, type ListenErrorCode } from '@/lib/voice/speech';
+import { listenOnce, requestVoicePermission, say, stopVoice } from '@/lib/voice/speech';
 
 export type VoiceStatus = 'idle' | 'running' | 'finished';
 export type VoicePhase = 'speaking' | 'listening';
@@ -32,15 +33,6 @@ type Handlers = {
   onSubmit: (values: CheckInValues, relapse: boolean) => Promise<boolean> | void;
 };
 
-/** Errors that end the dialogue (asking again would not help). */
-export const FATAL_MESSAGES: Partial<Record<ListenErrorCode, string>> = {
-  'not-allowed': 'Cal permís per fer servir el micròfon i el reconeixement de veu.',
-  'service-not-allowed': 'El reconeixement de veu no està disponible en aquest dispositiu.',
-  'language-not-supported': 'El reconeixement de veu en català no està disponible en aquest dispositiu.',
-  network: 'El reconeixement de veu necessita connexió a internet en aquest dispositiu.',
-  'audio-capture': "No s'ha pogut fer servir el micròfon.",
-  unavailable: 'El reconeixement de veu no està disponible aquí.',
-};
 
 /** Thrown when the run was stopped or replaced by a newer one. */
 class Stopped extends Error {}

@@ -10,7 +10,7 @@ import { Button, Card, Section, SFIcon } from '@/components/ui';
 import { Colors, Ink, Spacing, Tints, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { VOICE_LANG, type CheckInField, type CheckInValues } from '@/lib/voice/dialogue';
-import { getVoiceSupport, type VoiceSupport } from '@/lib/voice/speech';
+import { getVoiceSupport, skipSpeaking, type VoiceSupport } from '@/lib/voice/speech';
 import { useVoiceCheckIn } from '@/lib/voice/use-voice-check-in';
 import { useVoiceMode } from '@/lib/voice/voice-mode';
 
@@ -74,7 +74,12 @@ export function VoiceCheckIn({
             </View>
             <Text style={Type.headline}>{voice.prompt}</Text>
             {voice.heard ? <Text style={styles.heard}>«{voice.heard}»</Text> : null}
-            <Button variant="plain" title="Atura" onPress={voice.stop} />
+            <View style={styles.actions}>
+              {!listening ? (
+                <Button variant="tinted" title="Respon ja" onPress={skipSpeaking} style={styles.action} />
+              ) : null}
+              <Button variant="plain" title="Atura" onPress={voice.stop} style={styles.action} />
+            </View>
           </View>
         ) : (
           <View style={styles.block}>
@@ -120,5 +125,7 @@ const styles = StyleSheet.create({
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   heard: { ...Type.body, color: Colors.secondaryLabel, fontStyle: 'italic' },
   hint: { ...Type.footnote, color: Colors.secondaryLabel },
+  actions: { flexDirection: 'row', gap: Spacing.sm },
+  action: { flex: 1 },
   alert: { padding: Spacing.md, borderRadius: 10, backgroundColor: Tints.red, gap: Spacing.xs },
 });

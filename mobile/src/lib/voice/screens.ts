@@ -12,7 +12,7 @@ import type { AppData } from '@/lib/store';
 import type { VoiceTab } from '@/lib/voice/commands';
 
 /** What an option does: say something, or start the spoken check-in, or change data and say something. */
-export type VoiceAction = { say: string; run?: () => void } | { checkIn: true };
+export type VoiceAction = { say: string; run?: () => void } | { checkIn: true } | { goTo: VoiceTab };
 
 export type VoiceOption = { label: string; phrases: string[]; action: () => VoiceAction };
 
@@ -67,6 +67,29 @@ export function optionsText(screen: VoiceScreen): string {
   const list = screen.options.map((o, i) => `Digues ${i + 1} per ${o.label}.`).join(' ');
   const tabs = "el nom d'una pantalla: Avui, Demà, Historial o Cost.";
   return list ? `${list} O digues ${tabs}` : `Digues ${tabs}`;
+}
+
+/** The short reminder used after the first full list on a screen. */
+export function shortOptions(screen: VoiceScreen): string {
+  const n = screen.options.length;
+  if (n === 0) return 'Digues una altra pantalla, o «ajuda».';
+  return n === 1 ? 'Digues 1, una altra pantalla, o «ajuda».' : `Digues un número del 1 al ${n}, una altra pantalla, o «ajuda».`;
+}
+
+/** Said when Mode veu resumes after a check-in it started: straight to the forecast, the core of the app. */
+export function afterCheckInScreen(): VoiceScreen {
+  return {
+    tab: 'avui',
+    intro: 'Registre enviat. Vols saber la previsió de demà?',
+    options: [
+      {
+        label: 'saber la previsió de demà',
+        phrases: ['previsio', 'dema'],
+        action: () => ({ goTo: 'dema' }),
+      },
+    ],
+    yesOption: 0,
+  };
 }
 
 export const HELP_TEXT =

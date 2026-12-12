@@ -2,10 +2,10 @@
  * Floating bar above the tab bar while "Mode veu" runs: what the app is saying, what it heard, and a button to leave.
  * Shown on every tab (rendered once in the root layout).
  */
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SFIcon } from '@/components/ui';
+import { Button, SFIcon } from '@/components/ui';
 import { Colors, Ink, MaxContentWidth, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { useVoiceMode } from '@/lib/voice/voice-mode';
@@ -14,7 +14,7 @@ const MIC: Icon = { ios: 'mic.fill', android: 'mic', web: 'mic' };
 const SPEAKER: Icon = { ios: 'speaker.wave.2.fill', android: 'volume_up', web: 'volume_up' };
 
 export function VoiceModeBar() {
-  const { modeActive, modePhase, modePrompt, modeHeard, stopMode } = useVoiceMode();
+  const { modeActive, modePhase, modePrompt, modeHeard, stopMode, skipSpeech } = useVoiceMode();
   const insets = useSafeAreaInsets();
   if (!modeActive) return null;
 
@@ -26,9 +26,6 @@ export function VoiceModeBar() {
         <View style={styles.top}>
           <SFIcon icon={listening ? MIC : SPEAKER} size={17} color={color} />
           <Text style={[Type.headline, { color, flex: 1 }]}>{listening ? 'Mode veu · T’escolto…' : 'Mode veu'}</Text>
-          <Pressable onPress={stopMode} hitSlop={10} accessibilityRole="button" accessibilityLabel="Surt del mode veu">
-            <Text style={[Type.headline, { color: Ink.blue }]}>Surt</Text>
-          </Pressable>
         </View>
         {modePrompt ? (
           <Text style={[Type.footnote, { color: Colors.secondaryLabel }]} numberOfLines={3}>
@@ -36,6 +33,13 @@ export function VoiceModeBar() {
           </Text>
         ) : null}
         {listening && modeHeard ? <Text style={styles.heard}>«{modeHeard}»</Text> : null}
+        {/* Big targets: tremor and weak hands. "Respon ja" cuts the speech and listens at once. */}
+        <View style={styles.actions}>
+          {!listening ? (
+            <Button title="Respon ja" variant="tinted" onPress={skipSpeech} style={styles.action} />
+          ) : null}
+          <Button title="Surt" variant="plain" onPress={stopMode} style={styles.action} />
+        </View>
       </View>
     </View>
   );
@@ -58,4 +62,6 @@ const styles = StyleSheet.create({
   },
   top: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   heard: { ...Type.subheadline, fontStyle: 'italic', color: Colors.label },
+  actions: { flexDirection: 'row', gap: Spacing.sm, marginTop: Spacing.xs },
+  action: { flex: 1 },
 });

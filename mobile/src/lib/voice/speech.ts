@@ -175,7 +175,7 @@ export async function listenOnce({
   lang,
   contextualStrings,
   onPartial,
-  timeoutMs = 12_000,
+  timeoutMs = 20_000,
 }: {
   lang: string;
   contextualStrings?: string[];
@@ -230,12 +230,24 @@ export async function listenOnce({
         requiresOnDeviceRecognition: onDeviceLanguages.has(lang),
         addsPunctuation: false,
         recordingOptions: { persist: false },
+        // Wait longer for the end of an answer: slow or slurred speech (MS, ALS) has long pauses. Some recognisers
+        // ignore these hints. ⚠️
+        androidIntentOptions: {
+          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2500,
+          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+        },
       });
     } catch {
       error = 'unknown';
       finish();
     }
   });
+}
+
+/** Stops what is being said (the rest of the text too), so the dialogue goes on to listen at once ("Respon ja"). */
+export function skipSpeaking(): void {
+  speakGeneration++;
+  Speech.stop().catch(() => {});
 }
 
 /** Stops any speech and any listening right away. */
