@@ -121,7 +121,7 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
 - **Learning without extra state:** the personal model is rebuilt from the stored check-ins and the daily temperatures each time
   (`learnFromHistory`: every pair of consecutive check-ins is one learning day). The Demà screen saves today's and tomorrow's max/min temperature
   (`weatherLog` in `store.tsx`) so the model can learn from them the next day.
-- **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 28 days. ⚠️ The ETH weights
+- **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 90 days (the same window as the usual fatigue, §5e). ⚠️ The ETH weights
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
 - **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
@@ -143,6 +143,20 @@ using only the days before it. ⚠️ These are simulations: they show that the 
 
 Sleep, stress and persistence are recovered in both versions. Rebuilding the model from one year of check-ins takes about 40 ms in Node. The covariance stays
 symmetric and positive after 4 years of data, and extreme inputs (fatigue 10, 45 °C) give finite results.
+
+## 5e. Window for sleep, stress and activity: 28 vs 90 days (2026-12-12)
+The check-in inputs are z-scores against the person's own recent days. 28 and 90 days were compared on simulated 2-year patients (12 per
+scenario; persistence 0.3, heat +0.25/°C, sleep −0.5 and stress +0.3 per personal SD, noise SD 0.8, 8% of days unlogged, seasonal
+temperatures), walk-forward from day 60, everything else as in the app. ⚠️ Simulations, not real patients.
+
+| Scenario | RMSE 28 d | RMSE 90 d | Sleep weight 28 d / 90 d (true −0.5) |
+|---|---|---|---|
+| Stable sleep | 0.887 | **0.881** (lower in 12/12) | −0.42 / **−0.44** |
+| Worse sleep every summer (real effect) | 0.931 | **0.917** (12/12) | −0.43 / **−0.46** |
+| From year 2 the person rates sleep 2 points higher (no real change) | 0.919 | 0.919 (5/12) | −0.40 / **−0.41** |
+
+A longer window gives a steadier mean and SD and does not "normalise" a bad stretch. The case where a short window should help (the person
+changes how they use the slider) ended in a tie. So the app now uses **90 days for both** the usual fatigue and the check-in z-scores.
 
 ## 6. How to run it
 

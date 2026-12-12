@@ -112,7 +112,7 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
     .join(' ');
   return `<tr>
     <td class="date">${WEEKDAY_SHORT[e.date.getDay()]} ${esc(formatShortDate(e.date))}</td>
-    <td class="num"><span class="fat">${e.fatigue}</span> <span class="muted">hab. ${formatNumber(e.usual, 1)}</span></td>
+    <td class="num"><span class="fat">${e.fatigue}</span> <span class="muted">hab. ${formatNumber(e.usual, 1)}${e.usualFromPopulation ? '*' : ''}</span></td>
     ${cell(e.fatiguePrev === null ? '—' : `${e.fatiguePrev}/10`, is('fatigue-prev'))}
     ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
     ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
@@ -250,12 +250,16 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
       <th>Data</th><th>Fatiga (habitual)</th><th>Fatiga dia ant.</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
       <th>Son dia ant.</th><th>Estrès dia ant.</th><th>Activitat dia ant.</th><th>Factors presents</th>
     </tr></thead>
-    <tbody>${report.episodes.map((e) => episodeRow(e, report.factors)).join('')}</tbody>
+    <tbody>${
+      report.episodes.length
+        ? report.episodes.map((e) => episodeRow(e, report.factors)).join('')
+        : '<tr><td colspan="9" class="muted">Cap episodi de fatiga alta en aquest període.</td></tr>'
+    }</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 28 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.</div>
+  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 90 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.${report.episodes.some((e) => e.usualFromPopulation) ? ' * Amb menys de 5 dies de registre previs, la fatiga habitual és la mitjana de persones amb EM.' : ''}</div>
 
   <div class="notes">
-    <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 28 dies anteriors amb registre). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
+    <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 90 dies anteriors amb registre, sense l'efecte de la temperatura). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
     <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
     <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
     <p><b>Model.</b> Model interpretable (sense caixes negres) amb set factors: fatiga del dia anterior, calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>

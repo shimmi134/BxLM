@@ -15,7 +15,7 @@ export type FactorId = 'fatigue-prev' | 'temp-change' | 'heat' | 'cold' | 'sleep
  * When a factor counts as "present" on a day (used to count days and flag the conditions of high-fatigue days).
  * Heat and cold are the model's own thresholds (heat: Tmax ≥ 25 °C, the meteorological "summer day"; cold: Tmin ≤ 5 °C).
  * Sleep, stress and activity use the model's own comparison: the previous day's answer is at least `personalZ` standard
- * deviations away from the person's previous 28 days (worse sleep, more stress, more activity), the same size of change
+ * deviations away from the person's previous 90 days (worse sleep, more stress, more activity), the same size of change
  * the effect in "Desencadenants" is given for (EFFECT_REFERENCE = ±1).
  */
 export const THRESHOLDS = {
@@ -159,6 +159,8 @@ export type HighFatigueEpisode = {
   fatigue: number;
   /** The person's usual fatigue at that date (last 90 rated days without the weather's known effect, or the population value). */
   usual: number;
+  /** True while the person had fewer than 5 rated days before that date, so `usual` is the population mean. */
+  usualFromPopulation: boolean;
   /** Fatigue logged the day before, and the usual level then (null = not logged). */
   fatiguePrev: number | null;
   usualPrev: number | null;
@@ -173,7 +175,7 @@ export type HighFatigueEpisode = {
   sleepPrev: number | null;
   stressPrev: number | null;
   activityPrev: number | null;
-  /** The same answers compared with the person's own previous 28 days (standard deviations, as the model sees them). */
+  /** The same answers compared with the person's own previous 90 days (standard deviations, as the model sees them). */
   sleepPrevZ: number | null;
   stressPrevZ: number | null;
   activityPrevZ: number | null;

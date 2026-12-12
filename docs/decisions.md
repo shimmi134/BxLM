@@ -10,6 +10,12 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Sleep, stress and activity compared with the last 90 days (was 28)
+- **Decision:** the check-in inputs are z-scores against the person's last 90 days, the same window as the usual fatigue.
+- **Why:** on simulated 2-year patients 90 days gave a lower walk-forward error in every patient with real sleep effects and weights
+  closer to the truth, and tied when the person changed how they rate (docs/07-risk-model.md §5e). ⚠️ Simulated, not real patients.
+- **Agreed by:** Miquel. Marc (model author): ⚠️ to confirm.
+
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
   90 rated days, each minus what heat, cold and temperature change are already known to add for that person. It was a plain

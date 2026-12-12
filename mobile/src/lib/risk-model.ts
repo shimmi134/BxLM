@@ -4,7 +4,7 @@
  *   expected fatigue tomorrow = usual fatigue + Σ weight_j × input_j        (each term is shown to the person)
  *   risk of a high-fatigue day = P(fatigue ≥ usual + 1.5  or  ≥ 7)         (Normal predictive distribution)
  *
- * - Inputs from the check-in (sleep, stress, activity) are z-scores against the person's own last 28 days, so it does not
+ * - Inputs from the check-in (sleep, stress, activity) are z-scores against the person's own last 90 days, so it does not
  *   matter whether they come from the 0–10 sliders or, later, from a watch. Weather inputs are in °C.
  * - Starting weights: population weights learnt from the ETH Zurich MS dataset (`src/data/weights-population.json`, written
  *   by model/train_population.py). Every day with a check-in after a forecast day updates the person's weights (exact
@@ -17,7 +17,10 @@
 
 export const BAD_DAY_DELTA = 1.5; // fatigue points above usual
 export const BAD_DAY_ABSOLUTE = 7; // ...or this absolute level (0–10)
-export const BASELINE_WINDOW_DAYS = 28; // sleep/stress/activity are compared with the last 28 days with data
+// Sleep/stress/activity are compared with the same 90 days as the usual fatigue: on simulated 2-year patients it gave a
+// lower error and weights closer to the true ones than 28 days, and was no worse when the person changed how they rate
+// (docs/07-risk-model.md §5e).
+export const BASELINE_WINDOW_DAYS = 90;
 export const USUAL_WINDOW_DAYS = 90; // usual fatigue = mean of the last 90 rated days, without the weather's known effect
 export const MIN_DAYS_FOR_BASELINE = 5; // fewer days of an input -> it counts as "as usual" (contributes 0)
 
@@ -125,7 +128,7 @@ function personalZ(today: number | null | undefined, past: (number | null | unde
 /* Inputs                                                              */
 /* ------------------------------------------------------------------ */
 
-/** How far a check-in input of `date` is from the person's own previous 28 days, in standard deviations: the same value the
+/** How far a check-in input of `date` is from the person's own previous 90 days, in standard deviations: the same value the
  *  model uses as input. 0 = as usual, or fewer than MIN_DAYS_FOR_BASELINE earlier days with that input. */
 export function inputZ(history: DayRecord[], date: string, field: 'sleep' | 'stress' | 'activity'): number {
   const day = history.find((d) => d.date === date);

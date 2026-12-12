@@ -66,7 +66,7 @@ export default function TomorrowScreen() {
       <Section
         footer={
           usual.daysOfData >= 5
-            ? 'La mitjana dels teus últims 28 dies amb registre. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
+            ? 'La mitjana dels teus últims 90 dies amb registre, sense l’efecte de la temperatura. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
             : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
         }>
         <Card style={styles.usualCard}>

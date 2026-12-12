@@ -25,6 +25,7 @@ import {
   buildFeatures,
   inputZ,
   isHighFatigueDay,
+  MIN_DAYS_FOR_BASELINE,
   learnFromHistory,
   predict,
   usualFatigue,
@@ -321,6 +322,8 @@ export function getTriggersReport(
       date,
       fatigue: ci.fatigue,
       usual,
+      // With fewer than MIN_DAYS_FOR_BASELINE rated days before it, "usual" is still the population mean, not the person's.
+      usualFromPopulation: history.filter((d) => d.date < key && d.fatigue != null).length < MIN_DAYS_FOR_BASELINE,
       fatiguePrev: prev?.fatigue ?? null,
       usualPrev: prev ? usualFatigue(state, history, prevKey, weatherLog) : null,
       tMax: w ? Math.round(w.tMax) : null,
@@ -329,7 +332,7 @@ export function getTriggersReport(
       sleepPrev: prev?.sleep ?? null,
       stressPrev: prev?.stress ?? null,
       activityPrev: prev?.activity ?? null,
-      // Same comparison the model makes: the previous day's answer vs the person's own 28 days before it.
+      // Same comparison the model makes: the previous day's answer vs the person's own 90 days before it.
       sleepPrevZ: prev ? inputZ(history, prevKey, 'sleep') : null,
       stressPrevZ: prev ? inputZ(history, prevKey, 'stress') : null,
       activityPrevZ: prev ? inputZ(history, prevKey, 'activity') : null,

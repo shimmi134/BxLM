@@ -30,7 +30,7 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 Tomorrow's fatigue = usual fatigue + Σ weight × input (Bayesian linear regression; full design and evidence in
 [`../docs/07-risk-model.md`](../docs/07-risk-model.md)).
 
-- **Inputs:** today's fatigue (it persists), sleep quality, stress and activity, each compared with the person's own last 28 days (usual fatigue: last 90 days without the weather's known effect),
+- **Inputs:** today's fatigue (it persists), sleep quality, stress and activity, each compared with the person's own last 90 days (usual fatigue: the same 90 days, without the weather's known effect),
   plus **sudden temperature change** (|ΔTmax| vs today), **heat** (°C of Tmax above 25 °C) and **cold** (°C of Tmin below 5 °C).
   Humidity and pressure are not used.
 - **Starting weights:** `src/data/weights-population.json`, learnt from the ETH Zurich MS dataset (58 people with MS) by
@@ -42,7 +42,7 @@ Tomorrow's fatigue = usual fatigue + Σ weight × input (Bayesian linear regress
   `src/data/demo-patient.ts` (simulated patient for demos).
 - **When a factor is "present"** (`PRESENT` in `src/data/factors.ts`, used for the day counts and red flags): heat/cold use the
   model's thresholds (25 °C / 5 °C); sudden change |ΔTmax| ≥ 5 °C; sleep, stress and activity use the model's own comparison
-  (`inputZ` in `risk-model.ts`): the previous day's answer is at least 1 standard deviation from the person's previous 28 days
+  (`inputZ` in `risk-model.ts`): the previous day's answer is at least 1 standard deviation from the person's previous 90 days
   (worse sleep, more stress, more activity), so the counts match the effects shown.
 
 ## Weather

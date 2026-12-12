@@ -29,7 +29,7 @@ import { useAppData } from '@/lib/store';
 const PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: '90d', label: '90 dies' },
   { value: '1y', label: '1 any' },
-  { value: 'max', label: 'Màx.' },
+  { value: 'max', label: 'Màx' },
 ];
 
 const PERIOD_TITLE: Record<ReportPeriod, string> = {
@@ -72,7 +72,6 @@ export default function TriggersScreen() {
   return (
     <Screen
       title="Historial"
-      subtitle="Com t'afecta cada factor i quan has tingut fatiga alta"
       accessory={demo ? <ExampleDataBadge /> : undefined}>
       <SlidingSegmented
         options={PERIODS}
@@ -105,7 +104,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. «Efecte no clar» vol dir que encara no hi ha prou dies per saber-ho. Els consells són orientatius.">
+        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Els consells són orientatius.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -126,6 +125,16 @@ export default function TriggersScreen() {
               <EpisodeRow episode={e} factors={report.factors} />
             </View>
           ))}
+          {report.episodes.length === 0 ? (
+            <View style={styles.emptyEpisodes}>
+              <SFIcon icon={{ ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' }} size={22} color={Colors.green} />
+              <Text style={[Type.subheadline, { flex: 1, color: Colors.secondaryLabel }]}>
+                {report.daysLogged === 0
+                  ? 'Encara no hi ha registres en aquest període. Quan facis el registre diari, aquí veuràs els dies de més fatiga.'
+                  : 'Cap dia de fatiga alta en aquest període.'}
+              </Text>
+            </View>
+          ) : null}
         </Card>
       </Section>
     </Screen>
@@ -196,7 +205,11 @@ function EpisodeRow({ episode: e, factors }: { episode: HighFatigueEpisode; fact
       <View style={styles.episodeTop}>
         <View style={{ flex: 1 }}>
           <Text style={Type.headline}>{title.charAt(0).toUpperCase() + title.slice(1)}</Text>
-          <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>La teva fatiga habitual era {formatNumber(e.usual, 1)}</Text>
+          <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>
+            {e.usualFromPopulation
+              ? `Encara tenies pocs registres: comparat amb la mitjana de persones amb EM (${formatNumber(e.usual, 1)})`
+              : `La teva fatiga habitual era ${formatNumber(e.usual, 1)}`}
+          </Text>
         </View>
         <View style={styles.fatiguePill}>
           <Text style={styles.fatiguePillText}>{e.fatigue}/10</Text>
@@ -318,6 +331,7 @@ const styles = StyleSheet.create({
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
   kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  emptyEpisodes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   factor: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   factorIcon: { width: 26, alignItems: 'center' },
   factorRight: { alignItems: 'flex-end', gap: 3 },
