@@ -5,16 +5,16 @@ description: How the MS/ALS hackathon app captures daily values (fatigue, sleep,
 
 # Voice capture of daily values
 
-Full notes with sources: `docs/08-voice-capture.md`.
+Full notes with sources: `docs/09-voice-capture.md`.
 
 **Owner: Sami** (since 2026-12-12; see `docs/decisions.md`). The watch part belongs to a teammate. Both feed the **app's existing `CheckIn`**
 (`mobile/src/lib/store.tsx`: fatigue, stress, sleep, activity, all 0–10; **sleep is quality, 10 = very good**), plus optional `source` and `confirmed`.
-No audio or transcript is stored (`docs/08` §8).
+No audio or transcript is stored (`docs/09` §8).
 
 **Phase 1 is built on branch `feat/voice-checkin` (2026-12-12):** `mobile/src/lib/voice/*` and `mobile/src/components/voice-check-in.tsx`.
 Run `npm run test:voice` after changing the parser. Usage and platform notes are in `mobile/README.md` → "Voice check-in".
 
-**Integration plan for the Expo app: `docs/08` §9.**
+**Integration plan for the Expo app: `docs/09` §9.**
 - Libraries: `expo-speech` (TTS, works in Expo Go) and `expo-speech-recognition` 58.x (STT; iOS, Android and web; **needs a dev build** on phones).
 - New `src/lib/voice/{parse,speech,dialogue}.ts` and `src/components/voice-check-in.tsx`. The guided dialogue **fills the existing sliders**,
   then reads back, and submits through the same `submitCheckIn()`.

@@ -2,7 +2,8 @@
  * Builds the printable HTML (A4) of the triggers report for the clinical team.
  * The same HTML is turned into a PDF by expo-print (iOS/Android) or printed from the browser (web).
  */
-import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/mock';
+import { inkOf, withAlpha } from '@/constants/palette';
+import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
 import { formatFullDate, formatShortDate } from '@/lib/dates';
 import { formatNumber, formatSigned } from '@/lib/format';
 
@@ -25,11 +26,13 @@ function summarySentence(report: TriggersReport): string {
   };
   const join = (parts: string[]) =>
     parts.length > 1 ? `${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}` : parts.join('');
-  let text = `Els factors associats amb més fatiga en aquest pacient són ${join(harmful.map((f) => item(f)))}.`;
+  let text = harmful.length
+    ? `Els factors associats amb més fatiga en aquest pacient són ${join(harmful.map((f) => item(f)))}.`
+    : `Encara no hi ha cap factor amb un efecte clar en aquest pacient: el model ha après de ${report.daysLearnt} ${report.daysLearnt === 1 ? 'dia' : 'dies'} de registres.`;
   if (helpful.length) {
     text += ` ${join(helpful.map((f, i) => item(f, i === 0)))} s'${helpful.length > 1 ? 'associen' : 'associa'} amb menys fatiga.`;
   }
-  if (unclear.length) {
+  if (unclear.length && harmful.length + helpful.length > 0) {
     text += ` Encara no és clar l'efecte d'aquests factors: ${unclear.map((f) => esc(f.name.toLowerCase())).join(', ')}.`;
   }
   return text;
@@ -50,10 +53,10 @@ function timelineSvg(report: TriggersReport): string {
 
   const parts: string[] = [];
   // Grid and left axis (fatigue)
-  for (const g of [0, 5, 7, 10]) {
+  for (const g of [0, 5, 10]) {
     const y = yF(g);
     parts.push(
-      `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="${g === report.threshold ? '#FF3B30' : '#E5E5EA'}" stroke-width="${g === report.threshold ? 0.8 : 0.6}" ${g === report.threshold ? 'stroke-dasharray="3 3"' : ''}/>`,
+      `<line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}" stroke="#E5E5EA" stroke-width="0.6"/>`,
       `<text x="${padL - 6}" y="${y + 3}" font-size="8" text-anchor="end" fill="#8E8E93">${g}</text>`,
     );
   }
@@ -62,7 +65,7 @@ function timelineSvg(report: TriggersReport): string {
     const x = padL + i * step + step * 0.15;
     const w = step * 0.7;
     if (d.fatigue === null) return;
-    const high = d.fatigue >= report.threshold;
+    const high = d.high;
     parts.push(
       `<rect x="${x.toFixed(1)}" y="${yF(d.fatigue).toFixed(1)}" width="${w.toFixed(1)}" height="${(plotH - (yF(d.fatigue) - padT)).toFixed(1)}" rx="1" fill="${high ? '#FF3B30' : '#C7C7CC'}"/>`,
     );
@@ -106,16 +109,17 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
   const present = factors.filter((f) => f.presentOn(e));
   const is = (id: string) => present.some((f) => f.id === id);
   const chips = present
-    .map((f) => `<span class="chip" style="background:${f.color}1F;color:${f.color}">${esc(f.name)}</span>`)
+    .map((f) => `<span class="chip" style="background:${withAlpha(f.color, 0.35)};color:${inkOf(f.color)}">${esc(f.name)}</span>`)
     .join(' ');
   return `<tr>
     <td class="date">${WEEKDAY_SHORT[e.date.getDay()]} ${esc(formatShortDate(e.date))}</td>
-    <td class="num"><span class="fat">${e.fatigue}</span></td>
-    ${cell(`${e.tMax} °C <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`, is('heat') || is('temp-change'))}
-    ${cell(`${e.tMin} °C`, is('cold'))}
-    ${cell(`${e.sleepPrev}/10`, is('sleep'))}
-    ${cell(`${e.stressPrev}/10`, is('stress'))}
-    ${cell(`${e.activityPrev}/10`, is('activity'))}
+    <td class="num"><span class="fat">${e.fatigue}</span> <span class="muted">hab. ${formatNumber(e.usual, 1)}${e.usualFromPopulation ? '*' : ''}</span></td>
+    ${cell(e.fatiguePrev === null ? '—' : `${e.fatiguePrev}/10`, is('fatigue-prev'))}
+    ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
+    ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
+    ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
+    ${cell(e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
+    ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;
 }
@@ -123,7 +127,8 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
 export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Date = new Date()): string {
   const n = report.episodes.length;
   const sorted = [...report.factors].sort((a, b) => b.effect - a.effect);
-  const top = sorted[0];
+  // Only a factor whose effect is clearly above zero counts as "the factor with most effect".
+  const top = sorted.find((f) => f.effect > 0 && f.low > 0);
 
   const factorRows = sorted
     .map((f) => {
@@ -131,11 +136,11 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
       const count = report.episodes.filter((e) => f.presentOn(e)).length;
       return `<tr>
         <td><div class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</div><div class="muted small">${esc(f.definition)}</div></td>
-        <td class="num"><b style="color:${s.color === '#FFCC00' ? '#B28F00' : s.color}">${formatSigned(f.effect)}</b></td>
+        <td class="num"><b style="color:${inkOf(s.color)}">${formatSigned(f.effect)}</b></td>
         <td>${effectBar(f)}</td>
         <td class="num"><b>${count}</b> de ${n}<div class="ebar"><span style="width:${(count / Math.max(1, n)) * 100}%;background:${f.color}"></span></div></td>
         <td class="num">${f.daysObserved}</td>
-        <td><span class="tag" style="background:${s.color}22;color:${s.color === '#FFCC00' ? '#8A6D00' : s.color}">${s.label}</span></td>
+        <td><span class="tag" style="background:${withAlpha(s.color, 0.35)};color:${inkOf(s.color)}">${s.label}</span></td>
       </tr>`;
     })
     .join('');
@@ -194,7 +199,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
     <div>
       <h1>Informe de desencadenants de fatiga</h1>
       <div class="subtitle">El meu dia amb EM · Esclerosi múltiple · Per a l'equip clínic</div>
-      <span class="proto">PROTOTIP · DADES D'EXEMPLE</span>
+      <span class="proto">${report.demo ? 'PROTOTIP · PACIENT SIMULAT, DADES INVENTADES' : 'PROTOTIP'}</span>
     </div>
     <div class="meta">
       Pacient: <b>${esc(report.patientCode)}</b><br/>
@@ -205,9 +210,13 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
 
   <div class="kpis">
     <div class="kpi"><div class="v">${report.daysLogged}<span class="muted" style="font-size:12px"> / ${report.daysInPeriod}</span></div><div class="l">dies amb registre</div></div>
-    <div class="kpi"><div class="v">${formatNumber(report.meanFatigue, 1)}</div><div class="l">fatiga mitjana (0–10)</div></div>
-    <div class="kpi"><div class="v" style="color:#FF3B30">${n}</div><div class="l">episodis de fatiga alta (≥ ${report.threshold}/10)</div></div>
-    <div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">${esc(top.name)}</div><div class="l">factor amb més efecte (${formatSigned(top.effect)})</div></div>
+    <div class="kpi"><div class="v">${report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'}</div><div class="l">fatiga mitjana (0–10)</div></div>
+    <div class="kpi"><div class="v" style="color:#FF3B30">${n}</div><div class="l">episodis de fatiga alta</div></div>
+    ${
+      top
+        ? `<div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">${esc(top.name)}</div><div class="l">factor amb més efecte (${formatSigned(top.effect)})</div></div>`
+        : `<div class="kpi"><div class="v" style="font-size:12.5px;line-height:1.25;padding-top:3px">Cap encara</div><div class="l">factor amb un efecte clar</div></div>`
+    }
   </div>
 
   <div class="summary">${summarySentence(report)}</div>
@@ -234,23 +243,36 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
     </tr></thead>
     <tbody>${factorRows}</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">Efecte: canvi mitjà de la fatiga (punts sobre 10) els dies que el factor és present, respecte dels dies que no ho és, tenint en compte la resta de factors. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior.</div>
+  <div class="muted small" style="margin-top:4px">Efecte: punts de fatiga (sobre 10) que el model afegeix quan el factor té la mida descrita, tenint en compte la resta de factors. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat són els registrats el dia anterior. Model lineal bayesià: pesos inicials d'un estudi amb 58 persones amb EM (ETH Zuric, Zenodo 10497826) ajustats amb ${report.daysLearnt} dies d'aquest pacient.</div>
 
   <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
   <table>
     <thead><tr>
-      <th>Data</th><th>Fatiga</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
+      <th>Data</th><th>Fatiga (habitual)</th><th>Fatiga dia ant.</th><th>T. màx. (Δ dia ant.)</th><th>T. mín.</th>
       <th>Son dia ant.</th><th>Estrès dia ant.</th><th>Activitat dia ant.</th><th>Factors presents</th>
     </tr></thead>
-    <tbody>${report.episodes.map((e) => episodeRow(e, report.factors)).join('')}</tbody>
+    <tbody>${
+      report.episodes.length
+        ? report.episodes.map((e) => episodeRow(e, report.factors)).join('')
+        : '<tr><td colspan="9" class="muted">Cap episodi de fatiga alta en aquest període.</td></tr>'
+    }</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. La temperatura és la del mateix dia; el son, l'estrès i l'activitat són els registrats el dia anterior.</div>
+  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 90 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.${report.episodes.some((e) => e.usualFromPopulation) ? ' * Amb menys de 5 dies de registre previs, la fatiga habitual és la mitjana de persones amb EM.' : ''}</div>
+
+  ${
+    report.relapseDays.length
+      ? `<h2>Dies amb possibles símptomes de brot</h2>
+  <p class="small">El pacient va indicar símptomes nous, o que van empitjorar i van durar més de 24 hores, aquests dies: <b>${report.relapseDays
+    .map((d) => esc(formatShortDate(d)))
+    .join(', ')}</b>. No compten com a episodis de fatiga alta i el model no n'aprèn. Requereixen valoració clínica.</p>`
+      : ''
+  }
 
   <div class="notes">
-    <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
+    <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 90 dies anteriors amb registre, sense l'efecte de la temperatura). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
     <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
     <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
-    <p><b>Model.</b> Model interpretable (sense caixes negres) amb sis factors: calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
+    <p><b>Model.</b> Model interpretable (sense caixes negres) amb set factors: fatiga del dia anterior, calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
   </div>
 
   <footer>

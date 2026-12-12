@@ -1,7 +1,15 @@
 /** Shared Apple-style building blocks: screen with large title, grouped cards, rows, buttons, badges. */
 import * as Haptics from 'expo-haptics';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import {
+  cloneElement,
+  createContext,
+  isValidElement,
+  useContext,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import {
   Platform,
   Pressable,
@@ -15,10 +23,14 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { Icon } from '@/data/mock';
-import { BottomTabInset, Colors, MaxContentWidth, Radius, Spacing, Tints, Type } from '@/constants/theme';
+import type { Icon } from '@/data/factors';
+import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
 
 /* ------------------------------ Screen ------------------------------ */
+
+/** Lets a control inside a Screen stop the page from scrolling while it is being dragged (e.g. the check-in sliders). */
+const ScrollLockContext = createContext<(locked: boolean) => void>(() => {});
+export const useScrollLock = () => useContext(ScrollLockContext);
 
 export function Screen({
   eyebrow,
@@ -36,8 +48,11 @@ export function Screen({
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
+  const [scrollLocked, setScrollLocked] = useState(false);
   return (
     <ScrollView
+      scrollEnabled={!scrollLocked}
+      showsVerticalScrollIndicator={false}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[
@@ -55,7 +70,7 @@ export function Screen({
           </View>
           {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
         </View>
-        {children}
+        <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
       </View>
     </ScrollView>
   );
@@ -74,10 +89,13 @@ export function Section({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  // The title goes inside the card (top of the highlighted box). Only if the section holds something else than a single
+  // Card does it stay above, as a plain header.
+  const card = title && isValidElement(children) && children.type === Card ? (children as ReactElement<CardProps>) : null;
   return (
     <View style={[styles.section, style]}>
-      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
-      {children}
+      {title && !card ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {card ? cloneElement(card, { title }) : children}
       {footer ? (
         typeof footer === 'string' ? (
           <Text style={styles.sectionFooter}>{footer}</Text>
@@ -89,8 +107,17 @@ export function Section({
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+type CardProps = { children: ReactNode; style?: StyleProp<ViewStyle>; /** Shown inside the card, at the top. */ title?: string };
+
+export function Card({ children, style, title }: CardProps) {
+  if (!title) return <View style={[styles.card, style]}>{children}</View>;
+  // With a title, the card's own style (padding, gap…) applies to the content under it.
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{title.toUpperCase()}</Text>
+      <View style={style}>{children}</View>
+    </View>
+  );
 }
 
 export function Separator({ inset = Spacing.lg }: { inset?: number }) {
@@ -125,8 +152,8 @@ export function SFIcon({
 /** Settings-style rounded square with a white glyph. */
 export function IconTile({ icon, color, size = 29 }: { icon: Icon; color: string; size?: number }) {
   return (
-    <View style={[styles.iconTile, { backgroundColor: color, width: size, height: size, borderRadius: size * 0.24 }]}>
-      <SFIcon icon={icon} size={size * 0.6} color="#FFFFFF" weight="semibold" />
+    <View style={[styles.iconTile, { backgroundColor: withAlpha(color, 0.55), width: size, height: size, borderRadius: size * 0.24 }]}>
+      <SFIcon icon={icon} size={size * 0.6} color={inkOf(color)} weight="semibold" />
     </View>
   );
 }
@@ -158,7 +185,7 @@ export function Row({
     <View style={[styles.row, pressed && styles.rowPressed]}>
       {icon ? <IconTile icon={icon} color={iconColor ?? Colors.blue} /> : null}
       <View style={styles.rowText}>
-        <Text style={[Type.body, destructive && { color: Colors.red }]} numberOfLines={2}>
+        <Text style={[Type.body, destructive && { color: Ink.red }]} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -205,10 +232,10 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = {
-    filled: { bg: Colors.blue, fg: '#FFFFFF' },
-    tinted: { bg: Tints.blue, fg: Colors.blue },
-    plain: { bg: 'transparent', fg: Colors.blue },
-    destructive: { bg: Tints.red, fg: Colors.red },
+    filled: { bg: Colors.blue, fg: Ink.blue },
+    tinted: { bg: Tints.blue, fg: Ink.blue },
+    plain: { bg: 'transparent', fg: Ink.blue },
+    destructive: { bg: Tints.red, fg: Ink.red },
   }[variant];
   return (
     <Pressable
@@ -243,15 +270,15 @@ export function Button({
 
 export function Badge({ label, color = Colors.orange, tint }: { label: string; color?: string; tint?: string }) {
   return (
-    <View style={[styles.badge, { backgroundColor: tint ?? `${color}22` }]}>
-      <Text style={[Type.caption1, { color, fontWeight: '600' }]}>{label}</Text>
+    <View style={[styles.badge, { backgroundColor: tint ?? withAlpha(color, 0.35) }]}>
+      <Text style={[Type.caption1, { color: inkOf(color), fontWeight: '600' }]}>{label}</Text>
     </View>
   );
 }
 
-/** Marks screens whose numbers are placeholders until the model exists. */
+/** Marks screens that show the simulated demo patient. */
 export function ExampleDataBadge() {
-  return <Badge label="Dades d'exemple" color="#B25000" tint={Tints.yellow} />;
+  return <Badge label="Dades d'exemple" color={Ink.orange} tint={Tints.yellow} />;
 }
 
 /* ----------------------------- Text helpers ----------------------------- */
@@ -308,6 +335,15 @@ const styles = StyleSheet.create({
   },
   sectionFooterView: { marginTop: 7, paddingHorizontal: Spacing.lg },
   card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
+  cardTitle: {
+    ...Type.subheadline,
+    fontWeight: '700',
+    color: Colors.label,
+    letterSpacing: 0.3,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: 2,
+  },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   iconTile: { alignItems: 'center', justifyContent: 'center' },
   row: {

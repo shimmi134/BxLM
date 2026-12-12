@@ -1,5 +1,5 @@
 /**
- * "Respon amb la veu": the spoken daily check-in on the Avui tab (R1; docs/08-voice-capture.md §9).
+ * "Respon amb la veu": the spoken daily check-in on the Avui tab (R1; docs/09-voice-capture.md §9).
  * The answers fill the sliders below, so the person can see and change them. Hidden where speech recognition is not
  * available (for example in Expo Go, which lacks the native module, or in Firefox).
  */
@@ -8,7 +8,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Section, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Tints, Type } from '@/constants/theme';
-import type { Icon } from '@/data/mock';
+import type { Icon } from '@/data/factors';
 import { VOICE_LANG, type CheckInField, type CheckInValues } from '@/lib/voice/dialogue';
 import { getVoiceSupport, type VoiceSupport } from '@/lib/voice/speech';
 import { useVoiceCheckIn } from '@/lib/voice/use-voice-check-in';
@@ -19,15 +19,15 @@ const WARNING: Icon = { ios: 'exclamationmark.triangle.fill', android: 'warning'
 
 export function VoiceCheckIn({
   onValue,
+  onRelapse,
   onSubmit,
-  onRedFlag,
 }: {
   onValue: (field: CheckInField, value: number) => void;
-  onSubmit: (values: CheckInValues) => Promise<boolean> | void;
-  onRedFlag: () => void;
+  onRelapse: (yes: boolean) => void;
+  onSubmit: (values: CheckInValues, relapse: boolean) => Promise<boolean> | void;
 }) {
   const [support, setSupport] = useState<VoiceSupport | null>(null);
-  const voice = useVoiceCheckIn({ onValue, onSubmit, onRedFlag });
+  const voice = useVoiceCheckIn({ onValue, onRelapse, onSubmit });
 
   useEffect(() => {
     let alive = true;
@@ -65,8 +65,8 @@ export function VoiceCheckIn({
           <View style={styles.block}>
             <Button title="Respon amb la veu" icon={MIC} onPress={voice.start} />
             <Text style={styles.hint}>
-              Et faré les 4 preguntes. Respon amb un número del 0 al 10 i les barres s&apos;omplen soles. Abans d&apos;enviar,
-              et llegiré el que he apuntat.
+              Et faré les 4 preguntes i la dels símptomes de brot. Respon amb un número del 0 al 10, o sí o no, i el
+              formulari s&apos;omple sol. Abans d&apos;enviar, et llegiré el que he apuntat.
             </Text>
             {voice.message ? <Text style={Type.subheadline}>{voice.message}</Text> : null}
           </View>
@@ -76,10 +76,11 @@ export function VoiceCheckIn({
           <View style={styles.alert}>
             <View style={styles.statusRow}>
               <SFIcon icon={WARNING} size={17} color={Colors.red} />
-              <Text style={[Type.headline, { color: Colors.red }]}>Parla amb el teu equip clínic</Text>
+              <Text style={[Type.headline, { color: Colors.red }]}>Podria ser un brot</Text>
             </View>
             <Text style={Type.subheadline}>
-              Has dit que tens símptomes nous, febre o que duren més de 24 hores. Mira la targeta de Seguretat, a sota.
+              Has dit que tens símptomes nous, o que han empitjorat i et duren més de 24 hores. Parla amb la teva unitat
+              d&apos;EM o el teu centre de salut. Si és urgent, truca al 112.
             </Text>
           </View>
         ) : null}

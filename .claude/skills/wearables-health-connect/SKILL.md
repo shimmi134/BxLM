@@ -5,10 +5,10 @@ description: How the MS hackathon app gets smartwatch data, especially Garmin da
 
 # Wearable data via Health Connect
 
-Full notes with sources: `docs/07-wearables-health-connect.md`.
+Full notes with sources: `docs/08-wearables-health-connect.md`.
 
 **Owner:** a teammate (name TBD; see `docs/decisions.md`, 2026-12-12). Voice capture, including speech recorded on the watch mic, is Sami's.
-Watch data and any watch check-in must produce the **shared daily check-in record** defined in `docs/08-voice-capture.md` §8.
+Watch data and any watch check-in must produce the **shared daily check-in record** defined in `docs/09-voice-capture.md` §8.
 
 Key points:
 
@@ -35,7 +35,7 @@ Key points:
   Use a **1-tap self-reported stress** item. Optionally add a **night-HR-vs-personal-baseline** feature from heart rate and sleep records, named honestly
   ("night heart rate higher than usual"). Watch the confounders: heat raises HR, plus fever, caffeine/alcohol, S1P-modulator drugs and MS autonomic dysfunction.
   Validation studies (2025) show wearable stress scores track perceived stress weakly. Garmin's own stress, Body Battery and HRV come via the Personal API key
-  or Connect IQ `SensorHistory.getStressHistory()`. Details are in `docs/07-wearables-health-connect.md`, section "Can we compute stress ourselves?".
+  or Connect IQ `SensorHistory.getStressHistory()`. Details are in `docs/08-wearables-health-connect.md`, section "Can we compute stress ourselves?".
 - **Privacy:** keep the data and the model on-device (GDPR Art. 9).
 
 No code yet in this repo phase; ask the teammate before writing any.

@@ -2,8 +2,8 @@
 
 Researched 2026-12-12. ✅ = from official docs · ⚠️ = third-party or press source, so check it on a real phone or watch.
 
-**Owner:** a teammate (TBD) owns the watch part. Voice capture, including speech recorded on the watch, is Sami's (`08-voice-capture.md`).
-Both feed the shared daily check-in record defined in `08-voice-capture.md` §8 (see `decisions.md`, 2026-12-12).
+**Owner:** a teammate (TBD) owns the watch part. Voice capture, including speech recorded on the watch, is Sami's (`09-voice-capture.md`).
+Both feed the shared daily check-in record defined in `09-voice-capture.md` §8 (see `decisions.md`, 2026-12-12).
 
 ## Short answer
 **Yes.** The Garmin Connect app writes watch data into Android's **Health Connect**, and our Android app can read it with the

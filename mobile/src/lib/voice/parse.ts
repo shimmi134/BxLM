@@ -1,5 +1,5 @@
 /**
- * Pure parsing of spoken answers for the voice check-in (docs/08-voice-capture.md §9).
+ * Pure parsing of spoken answers for the voice check-in (docs/09-voice-capture.md §9).
  * Input is whatever the speech recogniser returns, in Catalan, Spanish or English.
  * No platform code here, so it can be tested on its own.
  */

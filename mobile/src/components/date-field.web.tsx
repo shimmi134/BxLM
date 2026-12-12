@@ -1,7 +1,7 @@
 /** Web date field: the browser's own date input, styled like the iOS compact picker. */
 import { createElement } from 'react';
 
-import { Colors, Fonts } from '@/constants/theme';
+import { Colors, Fonts, Ink } from '@/constants/theme';
 import { dayKey } from '@/lib/dates';
 
 export type DateFieldProps = {
@@ -23,7 +23,7 @@ export function DateField({ value, onChange, minimumDate, maximumDate }: DateFie
     style: {
       fontFamily: Fonts.sans,
       fontSize: 17,
-      color: Colors.blue,
+      color: Ink.blue,
       backgroundColor: Colors.fill,
       border: 'none',
       borderRadius: 8,

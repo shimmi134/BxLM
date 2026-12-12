@@ -119,7 +119,8 @@ If the watch records speech (Garmin mic), it sends audio or text to the phone, a
 ### What the app already has (from reading `mobile/`)
 - Expo **SDK 58**, Expo Router, TypeScript, React Compiler, Catalan UI. So far **tested on web only**.
 - **Avui** tab (`src/app/index.tsx`): `CheckInForm` keeps `values` for `fatigue / stress / sleep / activity` (0–10, null until answered) and calls
-  `submitCheckIn()` from `src/lib/store.tsx`, with one check-in per day. Below it, `SafetyCard` (`src/components/safety-card.tsx`) holds the red-flag question.
+  `submitCheckIn()` from `src/lib/store.tsx`, with one check-in per day. Since main's 2026-12-12 update the form also has a required yes/no on relapse
+  symptoms (`relapseSymptoms`); `SafetyCard` stays below as general advice.
 - **Demà** tab: `getForecast()` returns a `summary` and `reasons[]` (example data for now). That's what we'd read aloud.
 - **Cost** tab: `ExpenseSheet` builds an `Expense`. A spoken expense could pre-fill it.
 
@@ -141,15 +142,15 @@ If the watch records speech (Garmin mic), it sends audio or text to the phone, a
    - It must **not crash in Expo Go** (where the recognition module is missing). The mic button just hides. Verify how optional native modules load in SDK 58 when implementing.
 3. **Guided dialogue:** `src/lib/voice/dialogue.ts`. A small state machine:
    - **ask** fatigue → stress → sleep (0 = very badly, 10 = very well, same as the slider) → activity;
-   - then the **red-flag question** ("Tens símptomes nous, febre o que duren més de 24 hores?");
-   - then **read-back** ("He apuntat fatiga 7, estrès 5, son 3, activitat 4. És correcte?") → **sí** = submit, **no** = correct by voice or touch.
-   - Up to 2 retries per question, then "fes-ho amb la barra" (fall back to the slider). Never blocks.
+   - then the form's **relapse-symptoms question** ("Tens algun símptoma nou, o que ha empitjorat i et dura més de 24 hores?");
+   - then **read-back** ("He apuntat: fatiga 7, estrès 5, son 3 i activitat 4, sense símptomes nous. És correcte?") → **sí** = submit, **no** = correct by voice or touch.
+   - Up to 2 retries per question (3 tries), then "fes-ho amb la barra" (fall back to the slider). Never blocks.
 4. **UI:** `src/components/voice-check-in.tsx`. A big **"Respon amb la veu"** button at the top of `CheckInForm`, with the current question, a live transcript
    (interim results) and the recognised value.
    - **Recognised values fill the existing sliders** (same `values` state), so the person sees and can adjust them.
    - Submit uses the **same `submitCheckIn()`**, so the one-per-day rule is unchanged. The voice UI and messages are in Catalan, like the app.
-5. **Red flag by voice:** a "sí" opens the `SafetyCard` and speaks its message ("Parla amb el teu equip clínic… 112"). This needs `SafetyCard` to accept a
-   controlled `open` prop (a small change to Miquel's file). Never diagnose.
+5. **Relapse question by voice:** the answer sets the form's Sí/No and is saved as `relapseSymptoms`. A "sí" shows and speaks "Podria ser un brot…
+   unitat d'EM o centre de salut… 112", the same advice as `RelapseAlert`. Never diagnose. (Replaces the earlier plan of opening `SafetyCard`.)
 6. **Optional store change** (Miquel's file): add `source?: 'tap' | 'voice' | 'watch'` and `confirmed?: boolean` to `CheckIn`.
 7. **`app.json`:** add the `expo-speech-recognition` plugin with Catalan permission texts (microphone + speech recognition).
    **`package.json`:** add `expo-speech` and `expo-speech-recognition` with `npx expo install`.

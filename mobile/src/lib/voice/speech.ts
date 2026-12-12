@@ -4,7 +4,7 @@
  * - The recognition module has native code that Expo Go does not include, and its import throws there, so it is loaded
  *   lazily: where it is missing, `getVoiceSupport()` says so and the mic button stays hidden.
  * - On the web it uses the browser's Web Speech API (Chrome, Edge, Safari; not Firefox).
- * - Nothing is recorded to disk and no transcript is kept here (docs/08-voice-capture.md §6).
+ * - Nothing is recorded to disk and no transcript is kept here (docs/09-voice-capture.md §6).
  */
 import * as Speech from 'expo-speech';
 import type {

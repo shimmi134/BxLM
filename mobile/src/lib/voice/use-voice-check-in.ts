@@ -1,5 +1,5 @@
 /**
- * Runs the spoken check-in: asks the four 0–10 questions, the safety question and a read-back.
+ * Runs the spoken check-in: asks the four 0–10 questions, the relapse-symptoms yes/no and a read-back.
  * Recognised values go straight into the sliders (`onValue`), so the person can see and fix them; nothing is submitted
  * without a spoken "sí" to the read-back. Audio and transcripts are never stored.
  */
@@ -22,9 +22,10 @@ export type VoicePhase = 'speaking' | 'listening';
 
 type Handlers = {
   onValue: (field: CheckInField, value: number) => void;
+  /** The relapse-symptoms answer, as soon as it is understood (sets the form's Sí/No). */
+  onRelapse: (yes: boolean) => void;
   /** Called after a spoken "sí" to the read-back. */
-  onSubmit: (values: CheckInValues) => Promise<boolean> | void;
-  onRedFlag: () => void;
+  onSubmit: (values: CheckInValues, relapse: boolean) => Promise<boolean> | void;
 };
 
 /** Errors that end the dialogue (asking again would not help). */
@@ -125,28 +126,29 @@ export function useVoiceCheckIn(handlers: Handlers) {
         latest.current.onValue(q.field, value);
       }
 
-      const redFlag = await ask(SAY.redFlag, SAY.retryYesNo, parseYesNo);
-      if (redFlag === 'yes') {
+      const answer = await ask(SAY.relapse, SAY.retryYesNo, parseYesNo);
+      const relapse = answer === null ? null : answer === 'yes';
+      if (relapse !== null) latest.current.onRelapse(relapse);
+      if (relapse) {
         setAlert(true);
-        latest.current.onRedFlag();
-        await speak(SAY.safety);
+        await speak(SAY.relapseAlert);
       }
 
       const missing = VOICE_QUESTIONS.map((q) => q.field).filter((f) => collected[f] === undefined);
-      if (missing.length > 0) {
-        const text = missingMessage(missing);
+      if (missing.length > 0 || relapse === null) {
+        const text = missingMessage(missing, relapse === null);
         setMessage(text);
         await speak(text);
         return;
       }
 
       const values = collected as CheckInValues;
-      const confirmed = await ask(readBack(values), SAY.retryYesNo, parseYesNo);
+      const confirmed = await ask(readBack(values, relapse), SAY.retryYesNo, parseYesNo);
       if (confirmed === 'yes') {
         // Speak before submitting: submitting swaps the form for the "done" view, which stops the voice.
         setMessage(SAY.sending);
         await speak(SAY.sending);
-        await latest.current.onSubmit(values);
+        await latest.current.onSubmit(values, relapse);
       } else {
         setMessage(SAY.correctByHand);
         await speak(SAY.correctByHand);

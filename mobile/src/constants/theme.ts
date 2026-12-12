@@ -1,10 +1,14 @@
 /**
- * Apple-style design tokens (iOS system colours, Human Interface Guidelines type scale).
+ * Apple-style design tokens (Human Interface Guidelines type scale) with a pastel palette (`palette.ts`).
  * The prototype is light-only for now; every colour lives here so a dark palette can be added later.
  */
 import '@/global.css';
 
 import { Platform, type TextStyle } from 'react-native';
+
+import { Ink, Pastel, inkOf, withAlpha } from '@/constants/palette';
+
+export { Ink, Pastel, inkOf, withAlpha };
 
 export const Colors = {
   // Backgrounds (grouped style, as in Settings / Health)
@@ -19,31 +23,21 @@ export const Colors = {
   secondaryLabel: 'rgba(60, 60, 67, 0.6)',
   tertiaryLabel: 'rgba(60, 60, 67, 0.3)',
 
-  // System colours
-  blue: '#007AFF',
-  green: '#34C759',
-  orange: '#FF9500',
-  red: '#FF3B30',
-  yellow: '#FFCC00',
-  indigo: '#5856D6',
-  purple: '#AF52DE',
-  teal: '#30B0C7',
-  pink: '#FF2D55',
-  mint: '#00C7BE',
-  gray: '#8E8E93',
+  // Pastel palette for fills (icons, bars, tags); coloured text uses `Ink` / `inkOf`.
+  ...Pastel,
 } as const;
 
 /** Light tints used behind coloured icons and banners. */
 export const Tints = {
-  blue: 'rgba(0, 122, 255, 0.12)',
-  green: 'rgba(52, 199, 89, 0.14)',
-  orange: 'rgba(255, 149, 0, 0.14)',
-  red: 'rgba(255, 59, 48, 0.12)',
-  yellow: 'rgba(255, 204, 0, 0.18)',
-  indigo: 'rgba(88, 86, 214, 0.12)',
-  purple: 'rgba(175, 82, 222, 0.12)',
-  teal: 'rgba(48, 176, 199, 0.14)',
-} as const;
+  blue: withAlpha(Pastel.blue, 0.35),
+  green: withAlpha(Pastel.green, 0.35),
+  orange: withAlpha(Pastel.orange, 0.35),
+  red: withAlpha(Pastel.red, 0.35),
+  yellow: withAlpha(Pastel.yellow, 0.35),
+  indigo: withAlpha(Pastel.indigo, 0.35),
+  purple: withAlpha(Pastel.purple, 0.35),
+  teal: withAlpha(Pastel.teal, 0.35),
+};
 
 const webFont =
   '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, sans-serif';
@@ -87,19 +81,6 @@ export const Radius = {
   icon: 8,
 } as const;
 
-/** Space kept free at the bottom of each screen for the tab bar. */
-export const BottomTabInset = Platform.select({ ios: 0, android: 16, web: 96 }) ?? 0;
+/** Space under each screen's content so the floating tab bar does not cover it (the safe area is added separately). */
+export const BottomTabInset = Platform.select({ ios: 72, android: 76, web: 104 }) ?? 0;
 export const MaxContentWidth = 640;
-
-/** Colour that represents a fatigue level 0–10. */
-export function fatigueColor(value: number): string {
-  if (value >= 7) return Colors.red;
-  if (value >= 4) return Colors.orange;
-  return Colors.green;
-}
-
-export function fatigueLabel(value: number): string {
-  if (value >= 7) return 'alta';
-  if (value >= 4) return 'moderada';
-  return 'baixa';
-}

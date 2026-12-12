@@ -1,0 +1,15 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Data: raw and derived per-person health data never goes into git (CLAUDE.md rule).
+# Re-create it with the commands in docs/07-risk-model.md.
+data/raw/
+data/processed/
+# Weather downloads are public (Open-Meteo, CC BY 4.0) but re-downloadable; keep the repo small.
+data/external/
+
+# Secrets
+.env
+kaggle.json

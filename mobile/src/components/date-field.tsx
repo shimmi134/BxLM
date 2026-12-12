@@ -3,7 +3,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { Colors, Type } from '@/constants/theme';
+import { Colors, Ink, Type } from '@/constants/theme';
 import { dayKey, formatShortDate, parseDayKey } from '@/lib/dates';
 
 export type DateFieldProps = {
@@ -35,7 +35,7 @@ export function DateField({ value, onChange, minimumDate, maximumDate }: DateFie
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={styles.pill} accessibilityRole="button">
-        <Text style={[Type.body, { color: Colors.blue }]}>{formatShortDate(date)}</Text>
+        <Text style={[Type.body, { color: Ink.blue }]}>{formatShortDate(date)}</Text>
       </Pressable>
       {open ? (
         <DateTimePicker
