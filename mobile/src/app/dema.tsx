@@ -5,8 +5,8 @@
  */
 import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 
 import { FatigueRing } from '@/components/fatigue-ring';
 import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
@@ -125,7 +125,7 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
 /**
  * One factor: its check-in icon as the bullet, its name and, small and grey, how it is today. On the right, how much it
  * weighed and its points, small. Three cases: a clear effect (same labels as Desencadenants), "Efecte no clar" (present
- * today, but the model does not yet know how it affects the person) and "Sense efecte avui" (as usual today: adds nothing).
+ * today, but the model does not yet know how it affects the person) and "Sense efecte demà" (as usual today: adds nothing).
  */
 function ReasonBullet({ reason }: { reason: ForecastReason }) {
   const none = reason.status === 'none';
@@ -134,7 +134,7 @@ function ReasonBullet({ reason }: { reason: ForecastReason }) {
       ? contributionStrength(reason.contribution)
       : reason.status === 'unclear'
         ? { label: 'Efecte no clar', color: Colors.gray }
-        : { label: 'Sense efecte avui', color: Colors.gray };
+        : { label: 'Sense efecte demà', color: Colors.gray };
   const textColor = inkOf(strength.color);
   return (
     <View style={styles.bullet}>
@@ -219,6 +219,22 @@ function confidenceNote(days: number): string {
 /** Round blue dots: the week's mean, distinct from the coloured bars and the grey grid lines. */
 const MEAN_DOTS = { stroke: Colors.blue, strokeWidth: 2.4, strokeLinecap: 'round', strokeDasharray: '0.1 5' } as const;
 
+/** A bar filled with diagonal stripes: a forecast, not a logged value. */
+function HatchedBar({ color, style }: { color: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[style, { overflow: 'hidden', backgroundColor: withAlpha(color, 0.18), borderWidth: 1.5, borderColor: color }]}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <Pattern id="tomorrow-hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <Line x1={0} y1={0} x2={0} y2={6} stroke={color} strokeWidth={2.5} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#tomorrow-hatch)" />
+      </Svg>
+    </View>
+  );
+}
+
 /** Six past days and today (check-ins; empty if not logged), tomorrow (forecast) and a dashed line at the week's mean. */
 function WeekChart({
   tomorrow,
@@ -262,14 +278,10 @@ function WeekChart({
             <View key={d.date.toISOString()} style={styles.chartCol}>
               {v === null ? (
                 <View style={[styles.chartBar, styles.emptyBar, { height: 16 }]} />
+              ) : d.kind === 'tomorrow' ? (
+                <HatchedBar color={color} style={[styles.chartBar, { height: Math.max(4, (v / 10) * H) }]} />
               ) : (
-                <View
-                  style={[
-                    styles.chartBar,
-                    { height: Math.max(4, (v / 10) * H), backgroundColor: color },
-                    d.kind === 'tomorrow' && { opacity: 0.45 },
-                  ]}
-                />
+                <View style={[styles.chartBar, { height: Math.max(4, (v / 10) * H), backgroundColor: color }]} />
               )}
             </View>
           );
@@ -288,6 +300,12 @@ function WeekChart({
         ))}
       </View>
       <View style={styles.legend}>
+        {tomorrow !== null ? (
+          <View style={styles.legendItem}>
+            <HatchedBar color={fatigueColor(tomorrow)} style={styles.legendHatch} />
+            <Label>Demà és una previsió</Label>
+          </View>
+        ) : null}
         {mean !== null ? (
           <View style={styles.legendItem}>
             <Svg width={22} height={6}>
@@ -343,6 +361,7 @@ const styles = StyleSheet.create({
   usualValue: { fontFamily: Fonts.rounded, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   legend: { marginTop: Spacing.sm, gap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendHatch: { width: 14, height: 10, borderRadius: 3 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
   gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   chartCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' },

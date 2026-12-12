@@ -40,7 +40,7 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 ## 2026-12-12: Forecast only with every input
 - **Decision:** the app shows tomorrow's forecast only when today's check-in is done and today's and tomorrow's temperature
   are available (`getForecast` returns null otherwise; Demà asks for the check-in). In "Per què aquesta previsió?" each factor
-  is "Sense efecte avui" (as usual today), "Efecte no clar" (present, but its personal weight's 90% interval includes zero)
+  is "Sense efecte demà" (as usual today), "Efecte no clar" (present, but its personal weight's 90% interval includes zero)
   or a strength label. Desencadenants keeps its own labels.
 - **Why:** with missing inputs the model counted them as "as usual" and still showed a full forecast, with the same interval
   and confidence as with all the data, which overstated how sure it was.

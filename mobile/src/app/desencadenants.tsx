@@ -171,6 +171,16 @@ function Kpi({ value, label, color = Colors.label }: { value: string; label: str
 }
 
 /**
+ * The grey line under a factor: a tip only when it clearly raises your fatigue. Same rules as `strengthOf`
+ * (unclear = its 90% interval includes 0).
+ */
+function factorNote(factor: TriggerFactor): string {
+  if (factor.low <= 0 && factor.high >= 0) return 'De moment no s’hi veu cap efecte clar en tu.';
+  if (factor.effect <= 0) return 'Amb les teves dades, no t’augmenta la fatiga.';
+  return FACTOR_TIPS[factor.id];
+}
+
+/**
  * One factor, laid out like the reasons on "Demà": its icon as the bullet, its name and, small and grey, a tip to lower it.
  * On the right, how much it affects you (same labels as before) and its points, small.
  */
@@ -184,7 +194,7 @@ function FactorRow({ factor }: { factor: TriggerFactor }) {
       </View>
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={Type.body}>{factor.name}</Text>
-        <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{FACTOR_TIPS[factor.id]}</Text>
+        <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{factorNote(factor)}</Text>
       </View>
       <View style={styles.factorRight}>
         <View style={[styles.strengthTag, { backgroundColor: withAlpha(s.color, 0.35) }]}>
