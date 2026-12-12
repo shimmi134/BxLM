@@ -179,12 +179,17 @@ export type TriggerFactor = {
   presentOn: (episode: HighFatigueEpisode) => boolean;
 };
 
+/** Stretch of time shown in "Historial" and the PDF: the last 90 days, the last year, or everything since the first check-in. */
+export type ReportPeriod = '90d' | '1y' | 'max';
+
 export type DailyPoint = { date: Date; fatigue: number | null; tMax: number | null; /** High-fatigue day by the shared rule. */ high: boolean };
 
 export type TriggersReport = {
   patientCode: string;
   periodStart: Date;
   periodEnd: Date;
+  /** Which stretch of time the report covers. */
+  period: ReportPeriod;
   daysInPeriod: number;
   daysLogged: number;
   meanFatigue: number;

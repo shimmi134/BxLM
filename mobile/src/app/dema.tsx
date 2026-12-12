@@ -4,7 +4,7 @@
  * and its explanation come from the personal model (`lib/forecast.ts` → `lib/risk-model.ts`, docs/07-risk-model.md).
  */
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 
@@ -13,7 +13,7 @@ import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIc
 import { Colors, Fonts, Spacing, Tints, Type, fatigueColor, fatigueLabel } from '@/constants/theme';
 import { contributionStrength, type FatigueForecast, type ForecastReason } from '@/data/factors';
 import { addDays, dayKey, startOfDay, weekdayInitial } from '@/lib/dates';
-import { getForecast, getUsualFatigue } from '@/lib/forecast';
+import { CONFIDENCE_DAYS, getForecast, getUsualFatigue } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { useAppData } from '@/lib/store';
 
@@ -94,14 +94,19 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
         <Text style={[Type.subheadline, styles.heroEyebrow]}>FATIGA ESPERADA</Text>
         <FatigueRing value={forecast.expected} />
         <Text style={[Type.title2, { color, textAlign: 'center' }]}>Fatiga {fatigueLabel(forecast.expected)}</Text>
-        <View style={styles.heroFacts}>
-          <Fact label="Interval probable" value={`${formatNumber(forecast.low, 1)} – ${formatNumber(forecast.high, 1)}`} />
-          <View style={styles.factDivider} />
-          <Fact label="Confiança" value={forecast.confidence} />
-          <View style={styles.factDivider} />
-          <Fact label="Dies de dades" value={String(forecast.daysOfData)} />
-        </View>
       </Card>
+
+      {/* Two small cards side by side, under the expected fatigue */}
+      <View style={styles.stats}>
+        <Stat title="Interval" value={`${formatNumber(forecast.low, 1)} – ${formatNumber(forecast.high, 1)}`}>
+          <RangeBar low={forecast.low} high={forecast.high} expected={forecast.expected} />
+          <Label>Hi ha un 80 % de probabilitat de quedar dins d&apos;aquest marge.</Label>
+        </Stat>
+        <Stat title="Confiança" value={forecast.confidence}>
+          <ConfidenceMeter level={forecast.confidence} />
+          <Label>{confidenceNote(forecast.daysLearnt)}</Label>
+        </Stat>
+      </View>
 
       <Section title="Per què aquesta previsió?">
         <Card>
@@ -154,13 +159,61 @@ function ReasonBullet({ reason }: { reason: ForecastReason }) {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+/** A small card with a title (same style as the other cards' titles), one value and what explains it. */
+function Stat({ title, value, children }: { title: string; value: string; children: ReactNode }) {
   return (
-    <View style={styles.fact}>
-      <Text style={Type.headline}>{value.charAt(0).toUpperCase() + value.slice(1)}</Text>
-      <Label style={{ textAlign: 'center' }}>{label}</Label>
+    <Card style={styles.stat}>
+      <Text style={styles.statTitle}>{title.toUpperCase()}</Text>
+      <Text style={styles.statValue}>{value.charAt(0).toUpperCase() + value.slice(1)}</Text>
+      <View style={styles.statBody}>{children}</View>
+    </Card>
+  );
+}
+
+/** The 80% interval on the 0–10 scale, with a mark at the expected fatigue. */
+function RangeBar({ low, high, expected }: { low: number; high: number; expected: number }) {
+  const pct = (v: number) => `${Math.max(0, Math.min(10, v)) * 10}%` as const;
+  const color = fatigueColor(expected);
+  return (
+    <View>
+      <View style={styles.rangeTrack}>
+        <View style={[styles.rangeBand, { left: pct(low), width: pct(high - low), backgroundColor: `${color}55` }]} />
+        <View style={[styles.rangeMark, { left: pct(expected), backgroundColor: color }]} />
+      </View>
+      <View style={styles.rangeScale}>
+        <Label>0</Label>
+        <Label>10</Label>
+      </View>
     </View>
   );
+}
+
+const CONFIDENCE_LEVELS = ['baixa', 'mitjana', 'alta'] as const;
+
+/** Three steps (baixa, mitjana, alta), filled up to the current level. */
+function ConfidenceMeter({ level }: { level: FatigueForecast['confidence'] }) {
+  const n = CONFIDENCE_LEVELS.indexOf(level) + 1;
+  return (
+    <View>
+      <View style={styles.meter}>
+        {CONFIDENCE_LEVELS.map((l, i) => (
+          <View key={l} style={[styles.meterStep, { backgroundColor: i < n ? Colors.blue : Colors.fill }]} />
+        ))}
+      </View>
+      <View style={styles.rangeScale}>
+        <Label>Baixa</Label>
+        <Label>Alta</Label>
+      </View>
+    </View>
+  );
+}
+
+/** How many days the model has learnt from and, if not yet "alta", how many it needs for the next level. */
+function confidenceNote(days: number): string {
+  const learnt = `Ha après de ${days} ${days === 1 ? 'dia teu' : 'dies teus'}.`;
+  if (days < CONFIDENCE_DAYS.medium) return `${learnt} Amb ${CONFIDENCE_DAYS.medium} passarà a mitjana.`;
+  if (days < CONFIDENCE_DAYS.high) return `${learnt} Amb ${CONFIDENCE_DAYS.high} passarà a alta.`;
+  return learnt;
 }
 
 /** Round blue dots: the week's mean, distinct from the coloured bars and the grey grid lines. */
@@ -252,7 +305,7 @@ const styles = StyleSheet.create({
   waiting: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
   waitingText: { textAlign: 'center', color: Colors.secondaryLabel },
   waitingButton: { alignSelf: 'stretch', marginTop: Spacing.sm },
-  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
+  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.md },
   // Same place and style as the other cards' titles (top-left, bold): the hero has more padding, so it is pulled back.
   heroEyebrow: {
     alignSelf: 'flex-start',
@@ -262,16 +315,23 @@ const styles = StyleSheet.create({
     marginLeft: Spacing.lg - Spacing.xl,
     marginTop: Spacing.md - Spacing.xl,
   },
-  heroFacts: {
-    flexDirection: 'row',
-    alignSelf: 'stretch',
-    marginTop: Spacing.sm,
+  stats: { flexDirection: 'row', gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
+  stat: {
+    flex: 1,
+    paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.md,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: Colors.separator,
+    paddingBottom: Spacing.lg,
+    gap: Spacing.sm,
   },
-  fact: { flex: 1, alignItems: 'center', gap: 2 },
-  factDivider: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
+  statTitle: { ...Type.subheadline, fontWeight: '700', color: Colors.label, letterSpacing: 0.3 },
+  statBody: { gap: Spacing.sm },
+  rangeTrack: { height: 10, borderRadius: 5, backgroundColor: Colors.fill, overflow: 'hidden' },
+  rangeBand: { position: 'absolute', top: 0, bottom: 0, borderRadius: 5 },
+  rangeMark: { position: 'absolute', top: 0, bottom: 0, width: 3, marginLeft: -1.5, borderRadius: 1.5 },
+  rangeScale: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  meter: { flexDirection: 'row', gap: 4 },
+  meterStep: { flex: 1, height: 10, borderRadius: 5 },
+  statValue: { fontFamily: Fonts.rounded, fontSize: 24, fontWeight: '700', color: Colors.label, fontVariant: ['tabular-nums'] },
   bullet: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   bulletIcon: { width: 26, alignItems: 'center' },
   bulletRight: { alignItems: 'flex-end', gap: 3 },

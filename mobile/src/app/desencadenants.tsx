@@ -6,11 +6,18 @@
  */
 import { useMemo, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Rect } from 'react-native-svg';
+import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
 
+import { SlidingSegmented } from '@/components/sliding-segmented';
 import { Badge, Button, Card, ExampleDataBadge, IconTile, Label, Screen, Section, Separator } from '@/components/ui';
 import { Colors, Fonts, Spacing, Type } from '@/constants/theme';
-import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersReport } from '@/data/factors';
+import {
+  strengthOf,
+  type HighFatigueEpisode,
+  type ReportPeriod,
+  type TriggerFactor,
+  type TriggersReport,
+} from '@/data/factors';
 import { formatLongDate, formatShortDate, parseDayKey } from '@/lib/dates';
 import { exportPdf } from '@/lib/export-pdf';
 import { getTriggersReport } from '@/lib/forecast';
@@ -18,11 +25,32 @@ import { formatNumber, formatSigned } from '@/lib/format';
 import { buildTriggersReportHtml } from '@/lib/report-html';
 import { useAppData } from '@/lib/store';
 
+const PERIODS: { value: ReportPeriod; label: string }[] = [
+  { value: '90d', label: '90 dies' },
+  { value: '1y', label: '1 any' },
+  { value: 'max', label: 'Màx.' },
+];
+
+const PERIOD_TITLE: Record<ReportPeriod, string> = {
+  '90d': 'Últims 90 dies',
+  '1y': 'Últim any',
+  max: "Tot l'historial",
+};
+
 export default function TriggersScreen() {
   const { checkIns, weatherLog, demo, setDemo, today } = useAppData();
+  // `period` moves the picker at once; the report (which re-learns the model, ~0.1 s) follows once the highlight has
+  // finished sliding, so the animation is not frozen by the calculation.
+  const [period, setPeriod] = useState<ReportPeriod>('90d');
+  const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('90d');
+  const choosePeriod = (p: ReportPeriod) => {
+    setPeriod(p);
+    setTimeout(() => setReportPeriod(p), 280);
+  };
   const report = useMemo(
-    () => getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi', demo),
-    [checkIns, weatherLog, demo, today],
+    () =>
+      getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi', demo, reportPeriod),
+    [checkIns, weatherLog, demo, today, reportPeriod],
   );
   const [exporting, setExporting] = useState(false);
   const factors = useMemo(() => [...report.factors].sort((a, b) => b.effect - a.effect), [report]);
@@ -45,15 +73,14 @@ export default function TriggersScreen() {
       title="Historial"
       subtitle="Com t'afecta cada factor i quan has tingut fatiga alta"
       accessory={demo ? <ExampleDataBadge /> : undefined}>
-      <DemoCard demo={demo} daysLearnt={report.daysLearnt} onChange={setDemo} />
+      <SlidingSegmented
+        options={PERIODS}
+        value={period}
+        onChange={choosePeriod}
+        accessibilityLabel="Període de l'historial"
+      />
 
-      <Card style={styles.kpis}>
-        <Kpi value={`${report.daysLogged}`} label={`dies registrats de ${report.daysInPeriod}`} />
-        <View style={styles.kpiDivider} />
-        <Kpi value={report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'} label="fatiga mitjana" />
-        <View style={styles.kpiDivider} />
-        <Kpi value={`${report.episodes.length}`} label="dies de fatiga alta" color={Colors.red} />
-      </Card>
+      <DemoCard demo={demo} daysLearnt={report.daysLearnt} onChange={setDemo} />
 
       <Button
         title={exporting ? 'Preparant el PDF…' : 'Exporta l’informe per al metge (PDF)'}
@@ -63,8 +90,14 @@ export default function TriggersScreen() {
         style={{ marginBottom: Spacing.xxl - 4 }}
       />
 
-      <Section title="Últims 90 dies">
-        <Card style={{ padding: Spacing.lg }}>
+      {/* The period's numbers and its daily chart, in one card */}
+      <Section title={PERIOD_TITLE[reportPeriod]}>
+        <Card style={{ padding: Spacing.lg, paddingTop: Spacing.sm }}>
+          <View style={styles.kpis}>
+            <Kpi value={`${report.daysLogged}`} label="dies registrats" />
+            <Kpi value={report.daysLogged ? formatNumber(report.meanFatigue, 1) : '—'} label="fatiga mitjana" />
+            <Kpi value={`${report.episodes.length}`} label="dies de fatiga alta" color={Colors.red} />
+          </View>
           <Timeline report={report} />
         </Card>
       </Section>
@@ -222,16 +255,41 @@ function Condition({ label, value, flagged }: { label: string; value: string; fl
 function Timeline({ report }: { report: TriggersReport }) {
   const [width, setWidth] = useState(0);
   const H = 130;
+  const TOP = 6; // room for the "10" label
+  const BOTTOM = 5; // room for the "0" label
+  const AXIS = 22; // right gutter for the 0 / 5 / 10 labels
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
   const n = report.daily.length;
-  const step = width / n;
-  const yF = (v: number) => H - (v / 10) * H;
+  const plotW = Math.max(0, width - AXIS);
+  const step = plotW / n;
+  const yF = (v: number) => H - BOTTOM - (v / 10) * (H - TOP - BOTTOM);
 
   return (
     <View>
       <View onLayout={onLayout} style={{ height: H }}>
         {width > 0 ? (
           <Svg width={width} height={H}>
+            {/* Fatigue scale on the right, with faint guide lines */}
+            {[0, 5, 10].map((g) => (
+              // Small grey dots behind the bars: readable as guides, not mistaken for data, not loud.
+              <Line
+                key={`g${g}`}
+                x1={1}
+                // up to just before its number (about 6 px per digit at this size)
+                x2={width - String(g).length * 6 - 4}
+                y1={yF(g)}
+                y2={yF(g)}
+                stroke="#AEAEB2"
+                strokeWidth={1.2}
+                strokeLinecap="round"
+                strokeDasharray="0.1 4"
+              />
+            ))}
+            {[0, 5, 10].map((g) => (
+              <SvgText key={`t${g}`} x={width} y={yF(g) + 3.5} fontSize={10} fill={Colors.secondaryLabel} textAnchor="end">
+                {g}
+              </SvgText>
+            ))}
             {report.daily.map((d, i) =>
               d.fatigue === null ? null : (
                 <Rect
@@ -239,7 +297,7 @@ function Timeline({ report }: { report: TriggersReport }) {
                   x={i * step + step * 0.15}
                   y={yF(d.fatigue)}
                   width={Math.max(1, step * 0.7)}
-                  height={H - yF(d.fatigue)}
+                  height={yF(0) - yF(d.fatigue)}
                   rx={1}
                   fill={d.high ? Colors.red : '#C7C7CC'}
                 />
@@ -248,7 +306,7 @@ function Timeline({ report }: { report: TriggersReport }) {
           </Svg>
         ) : null}
       </View>
-      <View style={styles.timelineLabels}>
+      <View style={[styles.timelineLabels, { paddingRight: AXIS }]}>
         <Label>{formatShortDate(report.periodStart, false)}</Label>
         <Label>Avui</Label>
       </View>
@@ -270,12 +328,11 @@ function LegendSwatch({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  kpis: { flexDirection: 'row', paddingVertical: Spacing.lg, marginBottom: Spacing.lg },
+  kpis: { flexDirection: 'row', paddingBottom: Spacing.lg },
   demoCard: { padding: Spacing.lg, gap: Spacing.sm, marginBottom: Spacing.lg },
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
   kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  kpiDivider: { width: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   factor: { flexDirection: 'row', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 14 },
   factorTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   effect: { fontFamily: Fonts.rounded, fontSize: 20, fontWeight: '700', fontVariant: ['tabular-nums'] },

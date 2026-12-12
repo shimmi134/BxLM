@@ -52,6 +52,7 @@ export function Screen({
   return (
     <ScrollView
       scrollEnabled={!scrollLocked}
+      showsVerticalScrollIndicator={false}
       style={styles.screen}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={[

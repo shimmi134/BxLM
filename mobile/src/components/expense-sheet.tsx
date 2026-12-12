@@ -65,7 +65,7 @@ export function ExpenseSheet({
             </Pressable>
           </View>
 
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <Section title="Categoria">
               <Card>
                 {CATEGORIES.map((c, i) => (

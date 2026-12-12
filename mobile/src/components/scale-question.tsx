@@ -54,6 +54,21 @@ export function ScaleQuestion({
 }
 
 const STEPS = 10;
+
+/**
+ * The same dashed 0–10 line as the slider, read-only: 10 segments, those up to `value` in `color`. Used to show answers
+ * already sent (screen "Avui" after the check-in).
+ */
+export function SegmentedBar({ value, color }: { value: number; color: string }) {
+  return (
+    <View style={styles.readOnlyBar} accessible accessibilityLabel={`${value} de 10`}>
+      {Array.from({ length: STEPS }, (_, k) => (
+        <View key={k} style={[styles.readOnlySegment, { backgroundColor: k < value ? color : '#E5E5EA' }]} />
+      ))}
+    </View>
+  );
+}
+
 const THUMB = 22;
 const GAP = 6; // space between two segments, where the thumb sits
 const INSET = THUMB / 2; // so the thumb fits at 0 and 10
@@ -159,6 +174,8 @@ const styles = StyleSheet.create({
   },
   valueMax: { fontSize: 15, fontWeight: '600', color: Colors.tertiaryLabel },
   slider: { width: '100%', height: 40, marginTop: Spacing.xs, justifyContent: 'center', cursor: 'pointer' },
+  readOnlyBar: { flexDirection: 'row', gap: 6 },
+  readOnlySegment: { flex: 1, height: 4, borderRadius: 2 },
   segment: { position: 'absolute', top: 18, height: 4, borderRadius: 2 },
   thumb: {
     position: 'absolute',

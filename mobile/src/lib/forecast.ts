@@ -12,6 +12,7 @@ import {
   type FatigueForecast,
   type ForecastReason,
   type HighFatigueEpisode,
+  type ReportPeriod,
   type TomorrowWeather,
   type TriggerFactor,
   type TriggersReport,
@@ -88,6 +89,9 @@ export type ForecastInput = {
   checkIns: Record<string, CheckIn>;
   weatherLog: WeatherLog;
 };
+
+/** Days the personal model must have learnt from for the forecast's confidence to be "mitjana" and "alta". */
+export const CONFIDENCE_DAYS = { medium: 14, high: 60 } as const;
 
 /** |ΔTmax| from today to tomorrow that the app calls a sudden change (°C), as in Desencadenants. */
 const TEMP_CHANGE_SUDDEN = 5;
@@ -256,7 +260,7 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     high: round1(clamp10(p.expected + z80 * p.sd)),
     baseline: round1(usual),
     risk: p.risk,
-    confidence: state.nDays < 14 ? 'baixa' : state.nDays < 60 ? 'mitjana' : 'alta',
+    confidence: state.nDays < CONFIDENCE_DAYS.medium ? 'baixa' : state.nDays < CONFIDENCE_DAYS.high ? 'mitjana' : 'alta',
     daysOfData: history.length,
     daysLearnt: state.nDays,
     summary,
@@ -271,7 +275,11 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
 /* Screen 3 · Triggers report                                          */
 /* ------------------------------------------------------------------ */
 
-const PERIOD_DAYS = 90;
+/** Days shown for each period; "max" goes back to the first check-in. */
+const PERIOD_DAYS: Record<Exclude<ReportPeriod, 'max'>, number> = { '90d': 90, '1y': 365 };
+
+/** Number of days from `start` to `end`, both included. */
+const daysBetween = (start: Date, end: Date) => Math.round((startOfDay(end).getTime() - startOfDay(start).getTime()) / 86_400_000) + 1;
 
 export function getTriggersReport(
   checkIns: Record<string, CheckIn>,
@@ -279,17 +287,25 @@ export function getTriggersReport(
   today: Date = new Date(),
   patientCode = 'Sense codi',
   demo = false,
+  period: ReportPeriod = '90d',
 ): TriggersReport {
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
   const table = weightTable(state);
   const end = startOfDay(today);
-  const start = addDays(end, -(PERIOD_DAYS - 1));
+  const firstKey = Object.keys(checkIns).sort()[0];
+  const periodDays =
+    period === 'max'
+      ? firstKey
+        ? Math.max(1, daysBetween(parseDayKey(firstKey), end))
+        : PERIOD_DAYS['90d']
+      : PERIOD_DAYS[period];
+  const start = addDays(end, -(periodDays - 1));
 
   // Conditions of every logged day in the period.
   const days: HighFatigueEpisode[] = [];
   const daily: DailyPoint[] = [];
-  for (let i = 0; i < PERIOD_DAYS; i++) {
+  for (let i = 0; i < periodDays; i++) {
     const date = addDays(start, i);
     const key = dayKey(date);
     const prevKey = dayKey(addDays(date, -1));
@@ -341,7 +357,8 @@ export function getTriggersReport(
     patientCode,
     periodStart: start,
     periodEnd: end,
-    daysInPeriod: PERIOD_DAYS,
+    period,
+    daysInPeriod: periodDays,
     daysLogged: logged,
     meanFatigue: logged ? days.reduce((s, d) => s + d.fatigue, 0) / logged : 0,
     threshold: BAD_DAY_ABSOLUTE,

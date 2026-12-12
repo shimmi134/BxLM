@@ -3,9 +3,9 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { ScaleQuestion } from '@/components/scale-question';
+import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
-import { Bar, Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatTime, timeUntilTomorrow } from '@/lib/dates';
@@ -184,7 +184,7 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
                     <Text style={Type.body}>{q.title}</Text>
                     <Text style={[Type.headline, { color: q.color }]}>{checkIn[q.field]}/10</Text>
                   </View>
-                  <Bar value={checkIn[q.field]} max={10} color={q.color} />
+                  <SegmentedBar value={checkIn[q.field]} color={q.color} />
                 </View>
               </View>
             </View>
