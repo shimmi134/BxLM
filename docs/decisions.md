@@ -12,8 +12,8 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 
 ## 2026-12-12: Costes: care as an expense category; no legal-term comparison
 - **Decision:** the Cost screen no longer imputes unpaid family care (hours × €/h). Paid care is an expense category
-  ("Cura i assistència") like therapies or transport. The waiting-time card shows only the days waited (no 180-day legal
-  term or 60-day Pla CURA bars). The application card has the benefit amount (€/month, optional, not used in totals yet).
+  ("Cura i assistència") like therapies or transport. No 180-day legal term or 60-day Pla CURA comparison; the days waited
+  are shown under the total. The application card has the benefit amount (€/month, optional; see the update below).
 - **Why:** the total is now money actually paid, simpler to explain and to enter. The imputed value depended on a 2008 €/h
   rate ⚠️ (`docs/04-hidden-cost.md`).
 - **Alternatives considered:** keeping informal care as a separate imputed figure (the replacement-cost method in docs/04).
@@ -27,7 +27,7 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Decision:** the check-in inputs are z-scores against the person's last 90 days, the same window as the usual fatigue.
 - **Why:** on simulated 2-year patients 90 days gave a lower walk-forward error in every patient with real sleep effects and weights
   closer to the truth, and tied when the person changed how they rate (docs/07-risk-model.md §5e). ⚠️ Simulated, not real patients.
-- **Agreed by:** Miquel. Marc (model author): ⚠️ to confirm.
+- **Agreed by:** Miquel and Marc (model author), 2026-12-12.
 
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
