@@ -10,6 +10,14 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
+- **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
+  90 rated days, each minus what heat, cold and temperature change are already known to add for that person. It was a plain
+  28-day rolling mean. Sleep, stress and activity are still compared with the last 28 days.
+- **Why:** on simulated patients with a known heat effect (+0.25/°C) the rolling mean absorbed hot spells and the model learnt
+  +0.08/°C. With the correction it learns +0.20–0.23, predicts better and stays calibrated (`docs/07-risk-model.md` §5d).
+- **Agreed by:** Marc.
+
 ## 2026-12-12: Forecast only with every input
 - **Decision:** the app shows tomorrow's forecast only when today's check-in is done and today's and tomorrow's temperature
   are available (`getForecast` returns null otherwise; Demà asks for the check-in). In "Per què aquesta previsió?" each factor

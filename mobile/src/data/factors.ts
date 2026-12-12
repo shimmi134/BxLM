@@ -143,7 +143,7 @@ export type FatigueForecast = {
 export type HighFatigueEpisode = {
   date: Date;
   fatigue: number;
-  /** The person's usual fatigue at that date (mean of the previous 28 rated days, or the population value). */
+  /** The person's usual fatigue at that date (last 90 rated days without the weather's known effect, or the population value). */
   usual: number;
   /** Fatigue logged the day before, and the usual level then (null = not logged). */
   fatiguePrev: number | null;

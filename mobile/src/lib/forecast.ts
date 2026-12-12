@@ -104,7 +104,7 @@ const CHECK_IN_LOOK = {
 export function getUsualFatigue(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog, todayKey: string) {
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
-  return { usual: round1(usualFatigue(state, history, todayKey)), daysOfData: history.length };
+  return { usual: round1(usualFatigue(state, history, todayKey, weatherLog)), daysOfData: history.length };
 }
 
 /**
@@ -122,7 +122,7 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
 
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
-  const usual = usualFatigue(state, history, todayKey);
+  const usual = usualFatigue(state, history, todayKey, weatherLog);
   const today: DayRecord = {
     date: todayKey,
     fatigue: checkIn.fatigue,
@@ -234,6 +234,13 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   reasons.sort((a, b) => rank(b) - rank(a));
 
   const expected = round1(clamp10(p.expected));
+  // The rows are rounded to 0.1, so they can miss the total by a rounding step: put it on the biggest row so the
+  // explanation the person reads always adds up (usual + rows = expected).
+  const gap = round1(expected - round1(usual) - reasons.reduce((s, r) => s + r.contribution, 0));
+  if (gap !== 0 && reasons.length) {
+    const biggest = reasons.reduce((a, b) => (Math.abs(b.contribution) > Math.abs(a.contribution) ? b : a));
+    biggest.contribution = round1(biggest.contribution + gap);
+  }
   const label = expected >= 7 ? 'alta' : expected >= 4 ? 'moderada' : 'baixa';
   const pushing = reasons.filter((r) => r.status === 'effect' && r.contribution > 0 && r.id !== 'other').slice(0, 2);
   const riskText = `Probabilitat d’un dia de fatiga alta: ${Math.round(p.risk * 100)}%.`;
@@ -291,7 +298,7 @@ export function getTriggersReport(
     const wPrev = weatherLog[prevKey];
     const prev = checkIns[prevKey];
     // Same high-fatigue rule as the forecast: ≥ usual + 1.5 or ≥ 7, with the usual level the person had at that date.
-    const usual = usualFatigue(state, history, key);
+    const usual = usualFatigue(state, history, key, weatherLog);
     daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null, high: ci ? isHighFatigueDay(ci.fatigue, usual) : false });
     if (!ci) continue;
     days.push({
@@ -299,7 +306,7 @@ export function getTriggersReport(
       fatigue: ci.fatigue,
       usual,
       fatiguePrev: prev?.fatigue ?? null,
-      usualPrev: prev ? usualFatigue(state, history, prevKey) : null,
+      usualPrev: prev ? usualFatigue(state, history, prevKey, weatherLog) : null,
       tMax: w ? Math.round(w.tMax) : null,
       tMin: w ? Math.round(w.tMin) : null,
       tMaxDelta: w && wPrev ? Math.round(w.tMax - wPrev.tMax) : null,

@@ -26,7 +26,7 @@ const TABS: { name: string; href: '/' | '/dema' | '/desencadenants' | '/cost'; l
   {
     name: 'desencadenants',
     href: '/desencadenants',
-    label: 'Desencadenants',
+    label: 'Historial',
     icon: { ios: 'chart.bar.xaxis', android: 'bar_chart', web: 'bar_chart' },
   },
   { name: 'cost', href: '/cost', label: 'Cost', icon: { ios: 'eurosign.circle.fill', android: 'euro', web: 'euro' } },
