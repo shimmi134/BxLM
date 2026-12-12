@@ -305,7 +305,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
 
   <div class="notes">
     <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 90 dies anteriors amb registre, sense l'efecte de la temperatura). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
-    <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física, escales de 0 a 10) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
+    <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física intensa, escales de 0 a 10; si el pacient té rellotge, el son i l'activitat se suggereixen a partir de Health Connect i el pacient els pot corregir) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
     <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
     <p><b>Model.</b> Model interpretable (sense caixes negres) amb set factors: fatiga del dia anterior, calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
   </div>

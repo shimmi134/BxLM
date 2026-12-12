@@ -1,7 +1,8 @@
 /**
  * App state kept on the device only (AsyncStorage): daily check-ins, the daily temperatures the model learns from,
- * the hidden-cost log, whether the simulated demo patient is shown, and the person's consent. Nothing is sent to any server in
- * this prototype except the coarse location for the weather, and only after consent.
+ * the daily summaries read from Health Connect (Android, if turned on), the reminder settings, the hidden-cost log, whether
+ * the simulated demo patient is shown, and the person's consent. Nothing is sent to any server in this prototype except the
+ * coarse location for the weather, and only after consent.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,6 +11,9 @@ import { AppState } from 'react-native';
 import { buildDemoPatient } from '@/data/demo-patient';
 import { EMPTY_COST_DATA, type CostData } from '@/lib/cost';
 import { dayKey } from '@/lib/dates';
+import { useHealthConnect, type HealthState } from '@/lib/health/use-health';
+import type { WatchSuggestion } from '@/lib/health/watch-form';
+import { useReminder, type ReminderState } from '@/lib/reminders';
 import type { DayWeather } from '@/lib/risk-model';
 import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
@@ -42,6 +46,11 @@ export type CheckIn = {
   relapseSymptoms?: boolean;
   /** ISO timestamp. */
   submittedAt: string;
+  /**
+   * What the watch suggested for sleep and activity (Health Connect), and which suggestions the person kept unchanged.
+   * The answers above are what counts; this only explains where they came from.
+   */
+  watch?: WatchSuggestion & { accepted: ('sleep' | 'activity')[] };
 };
 
 const CHECKINS_KEY = 'bxlm.checkins.v1';
@@ -62,6 +71,10 @@ export type AppData = {
   /** Tomorrow's temperature (Open-Meteo), fetched when the app opens; shared by every screen. */
   weather: WeatherState & { reload: () => void };
   recordWeather: (days: Record<string, DayWeather>) => void;
+  /** Health Connect (Android): connection state, permissions and the daily summaries read from it. */
+  health: HealthState;
+  /** Daily reminder to do the check-in (iOS/Android; 20:00 by default). */
+  reminder: ReminderState;
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
   demo: boolean;
   setDemo: (on: boolean) => void;
@@ -76,6 +89,7 @@ export type AppData = {
 };
 
 const AppDataContext = createContext<AppData | null>(null);
+
 
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
@@ -193,6 +207,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     [demoData, ownWeather],
   );
 
+  // Read from Health Connect when the app opens and every new day (only if the person turned it on).
+  const health = useHealthConnect(today);
+
+  // Reminders skip a day once its check-in is sent.
+  const reminder = useReminder(ready, today, !!checkIns[today]);
+
   const value = useMemo<AppData>(
     () => ({
       ready,
@@ -204,6 +224,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       weatherLog,
       weather,
       recordWeather,
+      health,
+      reminder,
       demo,
       setDemo,
       cost,
@@ -221,6 +243,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       weatherLog,
       weather,
       recordWeather,
+      health,
+      reminder,
       demo,
       setDemo,
       cost,

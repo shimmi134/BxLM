@@ -53,7 +53,14 @@ export default function TriggersScreen() {
   };
   const report = useMemo(
     () =>
-      getTriggersReport(checkIns, weatherLog, parseDayKey(today), demo ? 'Pacient simulat' : 'Sense codi', demo, reportPeriod),
+      getTriggersReport(
+        checkIns,
+        weatherLog,
+        parseDayKey(today),
+        demo ? 'Pacient simulat' : 'Sense codi',
+        demo,
+        reportPeriod,
+      ),
     [checkIns, weatherLog, demo, today, reportPeriod],
   );
   const [exporting, setExporting] = useState(false);

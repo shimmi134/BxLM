@@ -96,7 +96,7 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
     name: 'Activitat física intensa',
     definition: 'Un dia clarament més actiu del que és habitual en tu, el dia anterior',
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
-    color: Pastel.green, // same icon and colour as the "Activitat física" question of the check-in
+    color: Pastel.green, // same icon and colour as the "Activitat física intensa" question of the check-in
   },
 };
 

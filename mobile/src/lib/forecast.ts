@@ -1,7 +1,8 @@
 /**
- * Connects the screens to the model: turns the stored check-ins and weather into tomorrow's forecast (screen "Demà")
- * and the triggers report (screen "Desencadenants" + PDF). The maths lives in `risk-model.ts`; this file only adapts
- * data and writes the Catalan explanations.
+ * Connects the screens to the model: turns the stored check-ins, weather and (if connected) Health Connect data into
+ * tomorrow's forecast (screen "Demà") and the triggers report (screen "Desencadenants" + PDF). The maths lives in
+ * `risk-model.ts`; this file only adapts data and writes the Catalan explanations. The watch reaches the model only
+ * through the check-in answers it suggests (sleep and activity, `health/watch-form.ts`).
  */
 import {
   EFFECT_REFERENCE,
@@ -21,6 +22,7 @@ import {
 import { Pastel } from '@/constants/palette';
 import weightsJson from '@/data/weights-population.json';
 import { addDays, dayKey, parseDayKey, startOfDay } from '@/lib/dates';
+import { formatSleepHours } from '@/lib/health/model-inputs';
 import {
   BAD_DAY_ABSOLUTE,
   BAD_DAY_DELTA,
@@ -153,8 +155,8 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     date: todayKey,
     fatigue: checkIn.fatigue,
     sleep: checkIn.sleep,
-    stress: checkIn.stress,
     activity: checkIn.activity,
+    stress: checkIn.stress,
   };
   const x = buildFeatures(state, today, todayKey, history, usual, wToday, wTomorrow);
   const p = predict(state, x, usual);
@@ -179,6 +181,13 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   const AS_USUAL_FATIGUE = 0.5;
   const vsUsual = (value: number, band: number, more: string, less: string, same: string) =>
     Math.abs(value) < band ? same : value > 0 ? more : less;
+  // What the watch measured follows the words ("· 6 h 40 min, son 78/100 (rellotge)") when the answer came from it.
+  const watch = checkIn.watch;
+  const accepted = (field: 'sleep' | 'activity') => !!watch?.accepted.includes(field);
+  const sleepNote =
+    accepted('sleep') && watch?.sleep ? ` · ${formatSleepHours(watch.sleep.hours)}, son ${watch.sleep.score}/100 (rellotge)` : '';
+  const activityNote =
+    accepted('activity') && watch?.activity ? ` · ${watch.activity.load} min d’esforç dur (rellotge)` : '';
 
   add('fatigue_today', Math.abs(v.fatigue_today) >= AS_USUAL_FATIGUE, {
     id: 'fatigue-today',
@@ -195,7 +204,9 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   add('sleep', Math.abs(v.sleep) >= AS_USUAL_Z, {
     id: 'sleep',
     title: 'Son',
-    detail: vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit millor del normal', 'Has dormit pitjor del normal', 'Has dormit com sempre'),
+    detail:
+      vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit millor del normal', 'Has dormit pitjor del normal', 'Has dormit com sempre') +
+      sleepNote,
     ...CHECK_IN_LOOK.sleep,
   });
   add('stress', Math.abs(v.stress) >= AS_USUAL_Z, {
@@ -206,14 +217,15 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
   });
   add('activity', Math.abs(v.activity) >= AS_USUAL_Z, {
     id: 'activity',
-    title: 'Activitat física',
-    detail: vsUsual(
-      v.activity,
-      AS_USUAL_Z,
-      'Més activitat física del normal',
-      'Menys activitat física del normal',
-      'Activitat física com sempre',
-    ),
+    title: 'Activitat física intensa',
+    detail:
+      vsUsual(
+        v.activity,
+        AS_USUAL_Z,
+        'Més activitat intensa del normal',
+        'Menys activitat intensa del normal',
+        'Activitat intensa com sempre',
+      ) + activityNote,
     ...CHECK_IN_LOOK.activity,
   });
   const delta = wTomorrow.tMax - wToday.tMax;

@@ -135,6 +135,13 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
   (`weatherLog` in `store.tsx`) so the model can learn from them the next day.
 - **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 90 days (the same window as the usual fatigue, §5e). ⚠️ The ETH weights
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
+- **Inputs from the watch (Android, Health Connect, 2026-12-12):** the watch **suggests the sleep and activity answers** of the check-in
+  (our sleep score ÷ 10; exertion in moderate-equivalent minutes on a log scale), and the model learns from the saved 0–10 answers, so it
+  still sees one scale. **Stress is always the check-in answer**: the app stopped reading HRV from Health Connect on 2026-12-12
+  (`docs/decisions.md`), so no watch value reaches the model directly. `risk-model.ts` is unchanged; the watch code is in
+  `src/lib/health/`. ⚠️ Activity was "steps" in
+  the ETH training data; the app's activity answer is now hard exertion only (vigorous + 3 × very hard minutes; walking counts 0),
+  which assumes the same "one personal SD" effect. The population activity weight starts at 0 anyway. Check: `mobile/scripts/health-smoke.ts`.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
 - **Demo mode:** with fewer than 14 learning days, Historial offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
   and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.
