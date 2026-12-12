@@ -3,13 +3,12 @@
  * tab of the screen you are on sits on a slightly darker rounded rectangle, with its icon and name in blue; when the
  * screen changes, that rectangle slides to the new tab. (The system tab bar looked different on each platform and
  * could not animate the highlight like this, so it is not used.)
- * Swiping left or right on a screen moves to the next or previous tab.
  */
 import * as Haptics from 'expo-haptics';
-import { router, usePathname } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { TabList, TabSlot, TabTrigger, Tabs, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from 'react';
-import { Animated, PanResponder, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SFIcon } from '@/components/ui';
@@ -36,9 +35,7 @@ const TABS: { name: string; href: '/' | '/dema' | '/desencadenants' | '/cost'; l
 export default function AppTabs() {
   return (
     <Tabs style={styles.root}>
-      <SwipeBetweenTabs>
-        <TabSlot style={styles.slot} />
-      </SwipeBetweenTabs>
+      <TabSlot style={styles.slot} />
       {/* The triggers must be direct children of the TabList's child so expo-router can register the routes. */}
       <TabList asChild>
         <TabBar>
@@ -50,44 +47,6 @@ export default function AppTabs() {
         </TabBar>
       </TabList>
     </Tabs>
-  );
-}
-
-/** Horizontal distance (px) a swipe must move before it takes over the touch, and before it changes tab on release. */
-const SWIPE_START = 20;
-const SWIPE_CHANGE = 60;
-/** ...or a quick flick (px/ms) in the same direction. */
-const SWIPE_VELOCITY = 0.5;
-
-/**
- * Swipe left for the next tab, right for the previous one. Uses the same touch system as the rest of the app and only asks
- * for the touch once a move is clearly horizontal, so vertical scrolling is untouched and the check-in sliders (which keep
- * their touch until released) never switch tab by accident.
- */
-function SwipeBetweenTabs({ children }: { children: ReactNode }) {
-  const index = activeIndex(usePathname());
-
-  // Rebuilt when the tab changes, so the handlers always know which tab is open.
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > SWIPE_START && Math.abs(g.dx) > 2 * Math.abs(g.dy),
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderRelease: (_, g) => {
-          const next = g.dx < -SWIPE_CHANGE || g.vx < -SWIPE_VELOCITY ? 1 : g.dx > SWIPE_CHANGE || g.vx > SWIPE_VELOCITY ? -1 : 0;
-          const target = index + next;
-          if (next === 0 || target < 0 || target >= TABS.length) return;
-          if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
-          router.navigate(TABS[target].href);
-        },
-      }),
-    [index],
-  );
-
-  return (
-    <View style={styles.slot} {...responder.panHandlers}>
-      {children}
-    </View>
   );
 }
 
