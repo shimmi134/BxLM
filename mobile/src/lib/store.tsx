@@ -32,6 +32,8 @@ export type CheckIn = {
   stress: number;
   sleep: number;
   activity: number;
+  /** How the answers were given (optional, so older saved check-ins stay valid). */
+  source?: 'tap' | 'voice' | 'watch';
   /**
    * The person answered yes to "new symptoms, or symptoms that got worse and last more than 24 hours": a possible relapse.
    * Relapses can't be predicted (scope rule), so that day gets no forecast and the model does not learn from it.

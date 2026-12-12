@@ -10,6 +10,14 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-12: Work split for capture, voice vs watch
+- **Decision:**
+  - **Sami** owns **voice capture**: microphone, speech-to-text, the spoken check-in dialogue, extracting values from speech, read-back/confirm and text-to-speech (`docs/09-voice-capture.md`).
+  - **A teammate (name TBD)** owns the **watch part**: Garmin data via Health Connect, plus any Connect IQ watch app or alert (`docs/08-wearables-health-connect.md`).
+- **Why:** these two capture channels can be built in parallel. They only meet at the shared daily check-in record (see the interface in `docs/09` §8).
+- **Open point:** if the watch app uses the Garmin microphone (Connect IQ 9.3), the watch side records and sends the audio or text. Sami's pipeline does the recognition and extraction.
+- **Agreed by:** Sami (others to confirm).
+
 ## 2026-12-12: Relapse question in the check-in; pseudo-relapse risk on Demà
 - **Decision:** the check-in adds one yes/no: "new symptoms, or worse and lasting more than 24 h?" (possible relapse). "Yes" → Avui and
   Demà show "Podria ser un brot" (clinical team / 112), no forecast that day, and the day is left out of the model's learning, usual fatigue

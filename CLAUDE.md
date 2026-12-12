@@ -19,9 +19,10 @@ Team of four: **Sami, Marc, Miquel, Guillem**. Each runs their own Claude on thi
 - **Data from the organisers:** a synthetic dataset (main challenge), Floodlight Open from Roche (extra challenge), historical weather.
 
 ## Where knowledge lives
-- `docs/README.md` is the index. `docs/01…06` cover the brief, datasets, clinical background, hidden cost, modelling/design and open questions.
+- `docs/README.md` is the index. `docs/01…09` cover the brief, datasets, clinical background, hidden cost, modelling/design, open questions, the risk model,
+  wearable integration (Garmin → Health Connect) and voice capture of the daily values.
 - `docs/decisions.md` is the team decisions log. Read it before proposing something already decided.
-- Project skills (auto-loaded by Claude Code): `challenge-brief`, `ms-datasets`, `ms-domain-knowledge`, `hidden-cost`.
+- Project skills (auto-loaded by Claude Code): `challenge-brief`, `ms-datasets`, `ms-domain-knowledge`, `hidden-cost`, `wearables-health-connect`, `voice-capture`.
 
 ## Working rules for Claude in this repo
 - **Current phase (2026-12-12): first prototype.** `mobile/` holds an Expo app (4 tabs: check-in, tomorrow's forecast,

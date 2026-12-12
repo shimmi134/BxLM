@@ -7,6 +7,7 @@ import { strengthOf, type HighFatigueEpisode, type TriggerFactor, type TriggersR
 import { formatFullDate, formatShortDate } from '@/lib/dates';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { RECOVERY_NORMAL_RUN, RELAPSE_RECOVERY_DAYS } from '@/lib/risk-model';
+import { trendGeometry } from '@/lib/trend';
 
 function esc(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -102,6 +103,31 @@ function effectBar(f: TriggerFactor): string {
   </svg>`;
 }
 
+/** One factor's effect over the period: a minimal line on a scale that fits it, with labelled ticks (as in Historial). */
+function trendCard(f: TriggerFactor, report: TriggersReport): string {
+  const W = 300;
+  const H = 80;
+  const AXIS = 26;
+  const g = trendGeometry(f.trend, 2, 5, W - AXIS - 5, H - 10);
+  const ink = inkOf(f.color);
+  const ticks = g.ticks
+    .map(
+      (t) =>
+        `<line x1="1" x2="${W - AXIS}" y1="${t.y.toFixed(1)}" y2="${t.y.toFixed(1)}" stroke="${t.value === 0 ? '#8E8E93' : '#C7C7CC'}" stroke-width="1" stroke-linecap="round" stroke-dasharray="0.1 3.5"/>` +
+        `<text x="${W}" y="${(t.y + 3).toFixed(1)}" font-size="8" text-anchor="end" fill="#8E8E93">${formatSigned(t.value, g.decimals)}</text>`,
+    )
+    .join('');
+  return `<div class="trend">
+    <div class="trend-head"><span class="fname"><span class="dot" style="background:${f.color}"></span>${esc(f.name)}</span><b style="color:${ink}">${formatSigned(f.effect)}</b></div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, Helvetica, Arial, sans-serif">
+      ${ticks}
+      <path d="${g.path}" fill="none" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${g.end.x.toFixed(1)}" cy="${g.end.y.toFixed(1)}" r="2.4" fill="${ink}"/>
+    </svg>
+    <div class="trend-dates muted"><span>${esc(formatShortDate(report.periodStart, false))}</span><span>${esc(formatShortDate(report.periodEnd, false))}</span></div>
+  </div>`;
+}
+
 function cell(value: string, flagged: boolean): string {
   return `<td class="num${flagged ? ' flag' : ''}">${value}</td>`;
 }
@@ -193,6 +219,10 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   .notes p { margin: 0 0 6px; break-inside: avoid; }
   footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #E5E5EA; font-size: 8.5px; color: #8E8E93; display: flex; justify-content: space-between; }
   .avoid-break { page-break-inside: avoid; }
+  .trends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+  .trend { border: 1px solid #E5E5EA; border-radius: 10px; padding: 7px 10px 5px; page-break-inside: avoid; }
+  .trend-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .trend-dates { display: flex; justify-content: space-between; font-size: 8px; padding-right: 26px; }
 </style>
 </head>
 <body>
@@ -245,6 +275,10 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
     <tbody>${factorRows}</tbody>
   </table>
   <div class="muted small" style="margin-top:4px">Efecte: punts de fatiga (sobre 10) que el model afegeix quan el factor té la mida descrita, tenint en compte la resta de factors. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat són els registrats el dia anterior. Model lineal bayesià: pesos inicials d'un estudi amb 58 persones amb EM (ETH Zuric, Zenodo 10497826) ajustats amb ${report.daysLearnt} dies d'aquest pacient.</div>
+
+  <h2>Evolució de l'efecte de cada factor</h2>
+  <div class="trends">${sorted.map((f) => trendCard(f, report)).join('')}</div>
+  <div class="muted small" style="margin-top:4px">Efecte de cada factor (punts de fatiga, amb la mida descrita a la taula) segons el que el model havia après al final de cada dia del període. L'escala de cada gràfic s'ajusta a la seva línia: compareu els números de l'eix, no l'alçada. Una línia plana vol dir que l'efecte ja és estable; els primers dies parteix dels pesos de l'estudi i s'ajusta a mesura que hi ha registres.</div>
 
   <h2>Episodis de fatiga alta i condicions en què es van donar</h2>
   <table>

@@ -301,11 +301,14 @@ export function update(state: PersonalState, x: number[], fatigueDelta: number):
 /**
  * Rebuild the person's model from what is stored: for every day D with a check-in and a check-in on D+1, learn
  * "inputs of D (and weather of D and D+1) → fatigue of D+1". Deterministic, so there is no extra state to keep in sync.
+ * `onLearn` (optional) is called after each learning day with the date of D+1 (when its fatigue became known) and the new
+ * state, e.g. to chart how a weight changed over time.
  */
 export function learnFromHistory(
   pop: PopulationWeights,
   history: DayRecord[],
   weather: Record<string, DayWeather>,
+  onLearn?: (date: string, state: PersonalState) => void,
 ): PersonalState {
   let state = createPersonalState(pop);
   const marked = markRelapseRecovery(history);
@@ -318,6 +321,7 @@ export function learnFromHistory(
     const usual = usualFatigue(state, marked, today.date, weather);
     const x = buildFeatures(state, today, today.date, marked, usual, weather[today.date], weather[tomorrow.date]);
     state = update(state, x, tomorrow.fatigue - usual);
+    onLearn?.(tomorrow.date, state);
   }
   return state;
 }

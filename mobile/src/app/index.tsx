@@ -10,6 +10,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { ConsentSheet } from '@/components/consent-sheet';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { RelapseAlert } from '@/components/relapse-alert';
+import { VoiceCheckIn } from '@/components/voice-check-in';
 import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
@@ -120,24 +121,34 @@ function CheckInForm() {
   const [sending, setSending] = useState(false);
   const missing = Object.values(values).filter((v) => v === null).length + (relapse === null ? 1 : 0);
 
-  const submit = async () => {
-    if (missing > 0 || sending) return;
+  const save = async (answers: Record<Field, number>, relapseSymptoms: boolean, source: 'tap' | 'voice') => {
+    if (sending) return false;
     setSending(true);
-    const ok = await submitCheckIn({
-      fatigue: values.fatigue!,
-      stress: values.stress!,
-      sleep: values.sleep!,
-      activity: values.activity!,
-      relapseSymptoms: relapse!,
-    });
+    const ok = await submitCheckIn({ ...answers, relapseSymptoms, source });
     if (ok && Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     setSending(false);
+    return ok;
+  };
+
+  const submit = async () => {
+    if (missing > 0) return;
+    await save(
+      { fatigue: values.fatigue!, stress: values.stress!, sleep: values.sleep!, activity: values.activity! },
+      relapse!,
+      'tap',
+    );
   };
 
   return (
     <>
+      <VoiceCheckIn
+        onValue={(field, v) => setValues((prev) => ({ ...prev, [field]: v }))}
+        onRelapse={setRelapse}
+        onSubmit={(answers, relapseSymptoms) => save(answers, relapseSymptoms, 'voice')}
+      />
+
       <Section
         title="Com et trobes avui?"
         footer="Mou cada barra de 0 a 10. Només pots enviar un registre al dia.">

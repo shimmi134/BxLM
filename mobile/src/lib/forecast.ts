@@ -25,6 +25,7 @@ import {
   BAD_DAY_ABSOLUTE,
   BAD_DAY_DELTA,
   buildFeatures,
+  FEATURE_NAMES,
   inputZ,
   isHighFatigueDay,
   MIN_DAYS_FOR_BASELINE,
@@ -328,7 +329,9 @@ export function getTriggersReport(
   period: ReportPeriod = '90d',
 ): TriggersReport {
   const history = toHistory(checkIns);
-  const state = learnFromHistory(POPULATION, history, weatherLog);
+  // Keep each learning day's weights too, to chart how every factor's effect changed over the period.
+  const learnt: { date: string; mean: number[] }[] = [];
+  const state = learnFromHistory(POPULATION, history, weatherLog, (date, s) => learnt.push({ date, mean: s.mean }));
   const table = weightTable(state);
   const byDate = new Map(history.map((d) => [d.date, d]));
   const end = startOfDay(today);
@@ -385,9 +388,20 @@ export function getTriggersReport(
     });
   }
 
+  // Weights at the end of each day of the period: the last learning day on or before it (the population prior before any).
+  const weightsByDay: number[][] = [];
+  let k = 0;
+  let current = state.priorMean;
+  for (const d of daily) {
+    const key = dayKey(d.date);
+    while (k < learnt.length && learnt[k].date <= key) current = learnt[k++].mean;
+    weightsByDay.push(current);
+  }
+
   const factors: TriggerFactor[] = (Object.keys(FACTOR_INFO) as FactorId[]).map((id) => {
     const row = table[FEATURE_OF[id]];
     const ref = EFFECT_REFERENCE[id];
+    const fi = FEATURE_NAMES.indexOf(FEATURE_OF[id]);
     const a = row.low90 * ref;
     const b = row.high90 * ref;
     return {
@@ -397,6 +411,7 @@ export function getTriggersReport(
       low: round1(Math.min(a, b)),
       high: round1(Math.max(a, b)),
       daysObserved: days.filter((d) => PRESENT[id](d)).length,
+      trend: weightsByDay.map((w) => w[fi] * ref),
       presentOn: PRESENT[id],
     };
   });

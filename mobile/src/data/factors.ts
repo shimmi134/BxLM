@@ -220,6 +220,8 @@ export type TriggerFactor = {
   low: number;
   high: number;
   daysObserved: number;
+  /** `effect` as the model had it at the end of each day of the period (same days as `TriggersReport.daily`). */
+  trend: number[];
   icon: Icon;
   color: string;
   presentOn: (episode: HighFatigueEpisode) => boolean;
