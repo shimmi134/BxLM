@@ -12,8 +12,8 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 
 ## 2026-12-12: Costes: care as an expense category; no legal-term comparison
 - **Decision:** the Cost screen no longer imputes unpaid family care (hours × €/h). Paid care is an expense category
-  ("Cura i assistència") like therapies or transport. The waiting-time card shows only the days waited (no 180-day legal
-  term or 60-day Pla CURA bars). The application card has the benefit amount (€/month, optional, not used in totals yet).
+  ("Cura i assistència") like therapies or transport. No 180-day legal term or 60-day Pla CURA comparison; the days waited
+  are shown under the total. The application card has the benefit amount (€/month, optional; see the update below).
 - **Why:** the total is now money actually paid, simpler to explain and to enter. The imputed value depended on a 2008 €/h
   rate ⚠️ (`docs/04-hidden-cost.md`).
 - **Alternatives considered:** keeping informal care as a separate imputed figure (the replacement-cost method in docs/04).
