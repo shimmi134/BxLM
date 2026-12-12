@@ -123,6 +123,14 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
   closer to the truth, and tied when the person changed how they rate (docs/07-risk-model.md §5e). ⚠️ Simulated, not real patients.
 - **Agreed by:** Miquel and Marc (model author), 2026-12-12.
 
+## 2026-12-12: Usual fatigue also leaves out weather carried over through persistence
+- **Decision:** when "usual" fatigue removes the weather's known effect from each past day, it also removes the part earlier days' weather
+  left through fatigue persistence (effect(d) = direct(d) + persistence × effect(d − 1), 14 days back).
+- **Why:** otherwise part of the weather was counted in "usual" and again as a factor: on simulated patients the app over-forecast by 0.13
+  points and learnt the temperature-change effect at under half its value. With the fix the bias is +0.02 (`docs/07-risk-model.md` §5g).
+- **Alternatives considered:** comparing today's fatigue with "usual + today's weather" (same gain alone, but changes the input definition).
+- **Agreed by:** Miquel.
+
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
   90 rated days, each minus what heat, cold and temperature change are already known to add for that person. It was a plain

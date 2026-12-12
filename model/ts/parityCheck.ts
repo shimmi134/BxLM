@@ -77,7 +77,13 @@ close(learnt.nDays, 6, 0, 'days learnt (6 consecutive pairs)');
   const five = ['2026-07-01', '2026-07-02', '2026-07-03', '2026-07-04', '2026-07-05'].map((date) => ({ date, fatigue: 5 }));
   const wx = { '2026-07-05': { tMax: pop.heat_threshold_c + 5, tMin: 18 } };
   close(usualFatigue(st, five, '2026-07-06'), 5, 1e-12, 'usual without weather');
+  st.mean[FEATURE_NAMES.indexOf('fatigue_today')] = 0;
   close(usualFatigue(st, five, '2026-07-06', wx), 5 - 1 / 5, 1e-12, 'usual minus heat effect');
+  // With persistence 0.5 the hot day of 07-04 also left 0.5 point in 07-05 and nothing else is hot: (1 + 0.5) / 5 points less.
+  st.mean[FEATURE_NAMES.indexOf('fatigue_today')] = 0.5;
+  const wx2 = { '2026-07-04': { tMax: pop.heat_threshold_c + 5, tMin: 18 }, '2026-07-05': { tMax: pop.heat_threshold_c, tMin: 18 } };
+  st.mean[FEATURE_NAMES.indexOf('temp_change')] = 0;
+  close(usualFatigue(st, five, '2026-07-06', wx2), 5 - 1.5 / 5, 1e-12, 'usual minus heat effect carried over');
 }
 
 console.log(fails ? `\n${fails} FAILURES` : 'PARITY OK: app model matches the Python reference');
