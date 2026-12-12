@@ -207,13 +207,6 @@ function CheckInForm() {
           onPress={submit}
           disabled={missing > 0 || sending}
         />
-        <Text style={styles.submitHint}>
-          {missing > 0
-            ? missing === 1
-              ? 'Falta 1 resposta'
-              : `Falten ${missing} respostes`
-            : 'Tot a punt. Triges menys de 10 segons cada dia.'}
-        </Text>
       </View>
     </>
   );
@@ -299,7 +292,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.separator,
   },
   submit: { marginTop: -Spacing.md, marginBottom: Spacing.xxl, gap: Spacing.sm },
-  submitHint: { ...Type.footnote, color: Colors.secondaryLabel, textAlign: 'center' },
   doneCard: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm, marginBottom: Spacing.xxl - 4 },
   doneIcon: { marginBottom: Spacing.xs },
   center: { textAlign: 'center' },
