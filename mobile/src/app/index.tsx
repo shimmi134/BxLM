@@ -1,15 +1,14 @@
 /** Screen 1 · "Avui": the daily check-in (R1). Four 0–10 questions, one submission per day. */
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { ScaleQuestion } from '@/components/scale-question';
 import { SafetyCard } from '@/components/safety-card';
-import { Bar, Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Bar, Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
-import { formatLongDate, formatTime, timeUntilTomorrow } from '@/lib/dates';
+import { formatTime, timeUntilTomorrow } from '@/lib/dates';
 import { useAppData, type CheckIn } from '@/lib/store';
 
 type Field = 'fatigue' | 'stress' | 'sleep' | 'activity';
@@ -63,18 +62,17 @@ const QUESTIONS: {
 
 export default function TodayScreen() {
   const { ready, today, todayCheckIn } = useAppData();
-  const eyebrow = formatLongDate(new Date());
 
   if (!ready) {
     return (
-      <Screen eyebrow={eyebrow} title="Avui">
+      <Screen title="Avui">
         <ActivityIndicator style={{ marginTop: Spacing.xxl }} />
       </Screen>
     );
   }
 
   return (
-    <Screen eyebrow={eyebrow} title="Avui">
+    <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
       <SafetyCard />
     </Screen>
@@ -191,19 +189,6 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
               </View>
             </View>
           ))}
-        </Card>
-      </Section>
-
-      <Section>
-        <Card>
-          <Row
-            icon={{ ios: 'cloud.sun.fill', android: 'partly_cloudy_day', web: 'partly_cloudy_day' }}
-            iconColor={Colors.blue}
-            title="Mira la previsió de demà"
-            subtitle="Fatiga esperada i per què"
-            chevron
-            onPress={() => router.navigate('/dema')}
-          />
         </Card>
       </Section>
 

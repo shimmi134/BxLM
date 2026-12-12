@@ -1,11 +1,14 @@
-/** Native tab bar on iOS (system tab bar, Liquid Glass on iOS 26) and Android. Web uses app-tabs.web.tsx. */
+/**
+ * Native tab bar. On iOS 26 the system draws it as a floating rounded (Liquid Glass) bar that highlights the selected tab;
+ * on Android the selected tab gets a grey indicator. Icon and name of the selected tab are blue. Web: app-tabs.web.tsx.
+ */
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
   return (
-    <NativeTabs tintColor={Colors.blue}>
+    <NativeTabs tintColor={Colors.blue} indicatorColor="rgba(120, 120, 128, 0.16)">
       <NativeTabs.Trigger name="index" contentStyle={{ backgroundColor: Colors.background }}>
         <NativeTabs.Trigger.Label>Avui</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon

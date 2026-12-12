@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.xs, marginBottom: Spacing.xxl - 4 },
-  heroEyebrow: { color: Colors.secondaryLabel, fontWeight: '600', letterSpacing: 0.4, textAlign: 'center' },
+  heroEyebrow: { color: Colors.secondaryLabel, fontWeight: '700', letterSpacing: 0.4, textAlign: 'center' },
   heroValue: {
     fontFamily: Fonts.rounded,
     fontSize: 52,

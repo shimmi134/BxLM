@@ -42,7 +42,6 @@ export default function TriggersScreen() {
 
   return (
     <Screen
-      eyebrow={`${formatShortDate(report.periodStart)} – ${formatShortDate(report.periodEnd)}`}
       title="Els meus desencadenants"
       subtitle="Com t'afecta cada factor i quan has tingut fatiga alta"
       accessory={demo ? <ExampleDataBadge /> : undefined}>

@@ -1,4 +1,7 @@
-/** Web version of the tab bar: an iOS-style translucent bar fixed at the bottom of the page. */
+/**
+ * Web version of the tab bar: a floating rounded rectangle at the bottom of the page (like the iOS 26 tab bar). The tab of
+ * the screen you are on sits on a slightly darker rounded rectangle, with its icon and name in blue.
+ */
 import { TabList, TabSlot, TabTrigger, Tabs, type TabListProps, type TabTriggerSlotProps } from 'expo-router/ui';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -54,15 +57,15 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref' | 'children'> &
   Pick<ComponentProps<typeof Pressable>, 'ref'> & { icon: Icon; label: string };
 
 function TabButton({ icon, label, isFocused, ...props }: TabButtonProps) {
-  const color = isFocused ? Colors.blue : '#999999';
+  const color = isFocused ? Colors.blue : '#8E8E93';
   return (
     <Pressable
       {...props}
       accessibilityRole="tab"
       accessibilityState={{ selected: isFocused }}
-      style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
-      <SFIcon icon={icon} size={24} color={color} />
-      <Text style={[styles.tabLabel, { color }]} numberOfLines={1}>
+      style={({ pressed }) => [styles.tab, isFocused && styles.tabActive, pressed && { opacity: 0.6 }]}>
+      <SFIcon icon={icon} size={22} color={color} />
+      <Text style={[styles.tabLabel, { color }, isFocused && { fontWeight: '600' }]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -78,19 +81,27 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     alignItems: 'center',
-    backgroundColor: 'rgba(249, 249, 249, 0.86)',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: 'rgba(0, 0, 0, 0.18)',
-    // Web-only style: frosted glass like the iOS tab bar.
-    backdropFilter: 'saturate(180%) blur(20px)',
+    paddingHorizontal: 16,
+    paddingBottom: 18,
   },
   bar: {
     width: '100%',
-    maxWidth: MaxContentWidth,
+    maxWidth: MaxContentWidth - 32,
     flexDirection: 'row',
-    paddingTop: 7,
-    paddingBottom: 22,
+    padding: 5,
+    gap: 4,
+    borderRadius: 30,
+    backgroundColor: 'rgba(255, 255, 255, 0.82)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0, 0, 0, 0.12)',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    // Web-only style: frosted glass.
+    backdropFilter: 'saturate(180%) blur(20px)',
   },
-  tab: { flex: 1, alignItems: 'center', gap: 2, cursor: 'pointer' },
+  tab: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: 6, borderRadius: 25, cursor: 'pointer' },
+  tabActive: { backgroundColor: 'rgba(120, 120, 128, 0.16)' },
   tabLabel: { fontFamily: Fonts.sans, fontSize: 10, fontWeight: '500', letterSpacing: 0.1 },
 });

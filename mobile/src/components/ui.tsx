@@ -1,7 +1,7 @@
 /** Shared Apple-style building blocks: screen with large title, grouped cards, rows, buttons, badges. */
 import * as Haptics from 'expo-haptics';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -74,10 +74,13 @@ export function Section({
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  // The title goes inside the card (top of the highlighted box). Only if the section holds something else than a single
+  // Card does it stay above, as a plain header.
+  const card = title && isValidElement(children) && children.type === Card ? (children as ReactElement<CardProps>) : null;
   return (
     <View style={[styles.section, style]}>
-      {title ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
-      {children}
+      {title && !card ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
+      {card ? cloneElement(card, { title }) : children}
       {footer ? (
         typeof footer === 'string' ? (
           <Text style={styles.sectionFooter}>{footer}</Text>
@@ -89,8 +92,17 @@ export function Section({
   );
 }
 
-export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+type CardProps = { children: ReactNode; style?: StyleProp<ViewStyle>; /** Shown inside the card, at the top. */ title?: string };
+
+export function Card({ children, style, title }: CardProps) {
+  if (!title) return <View style={[styles.card, style]}>{children}</View>;
+  // With a title, the card's own style (padding, gap…) applies to the content under it.
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{title.toUpperCase()}</Text>
+      <View style={style}>{children}</View>
+    </View>
+  );
 }
 
 export function Separator({ inset = Spacing.lg }: { inset?: number }) {
@@ -308,6 +320,15 @@ const styles = StyleSheet.create({
   },
   sectionFooterView: { marginTop: 7, paddingHorizontal: Spacing.lg },
   card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
+  cardTitle: {
+    ...Type.footnote,
+    fontWeight: '700',
+    color: Colors.secondaryLabel,
+    letterSpacing: 0.4,
+    paddingHorizontal: Spacing.lg,
+    paddingTop: Spacing.md,
+    paddingBottom: 2,
+  },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   iconTile: { alignItems: 'center', justifyContent: 'center' },
   row: {

@@ -15,9 +15,10 @@ checkIns[todayKey] = { date: todayKey, fatigue: 6, sleep: 3, stress: 7, activity
 
 function show(title: string, ci: typeof checkIns, log: typeof weatherLog) {
   const f = getForecast({ weather, todayKey, checkIns: ci, weatherLog: log });
+  if (!f) throw new Error('no forecast although the check-in and the weather are there');
   console.log(`\n=== ${title} ===`);
   console.log(`expected ${f.expected} [${f.low}–${f.high}] usual ${f.baseline} risk ${Math.round(f.risk * 100)}% confidence ${f.confidence} learnt ${f.daysLearnt} days`);
-  for (const r of f.reasons) console.log(`  ${r.contribution > 0 ? '+' : ''}${r.contribution}  ${r.title} — ${r.detail}`);
+  for (const r of f.reasons) console.log(`  ${r.contribution > 0 ? '+' : ''}${r.contribution}  ${r.title} — ${r.detail} [${r.status}]`);
   const sum = Math.round((f.baseline + f.reasons.reduce((s, r) => s + r.contribution, 0)) * 10) / 10;
   console.log(`  sum check: ${f.baseline} + reasons = ${sum} (expected ${f.expected})`);
   console.log(`  ${f.summary}`);
@@ -30,3 +31,10 @@ function show(title: string, ci: typeof checkIns, log: typeof weatherLog) {
 
 show('Simulated demo patient (120 days)', checkIns, weatherLog);
 show('New user (only today)', { [todayKey]: checkIns[todayKey] }, {});
+
+// Without today's check-in or without the temperature there is no forecast.
+const withoutToday = { ...checkIns };
+delete withoutToday[todayKey];
+if (getForecast({ weather, todayKey, checkIns: withoutToday, weatherLog }) !== null) throw new Error('forecast without check-in');
+if (getForecast({ weather: null, todayKey, checkIns, weatherLog: {} }) !== null) throw new Error('forecast without weather');
+console.log('\nno check-in or no weather -> no forecast: OK');

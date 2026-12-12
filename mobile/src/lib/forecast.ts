@@ -18,7 +18,6 @@ import {
 } from '@/data/factors';
 import weightsJson from '@/data/weights-population.json';
 import { addDays, dayKey, parseDayKey, startOfDay } from '@/lib/dates';
-import { formatNumber } from '@/lib/format';
 import {
   BAD_DAY_ABSOLUTE,
   BAD_DAY_DELTA,
@@ -90,115 +89,157 @@ export type ForecastInput = {
   weatherLog: WeatherLog;
 };
 
-const comparedWithUsual = (z: number, more: string, less: string) => (z > 0 ? more : less);
+/** |ΔTmax| from today to tomorrow that the app calls a sudden change (°C), as in Desencadenants. */
+const TEMP_CHANGE_SUDDEN = 5;
 
-export function getForecast({ weather, todayKey, checkIns, weatherLog }: ForecastInput): FatigueForecast {
+/** Icons and colours of the daily check-in questions (screen "Avui"), so each input looks the same everywhere. */
+const CHECK_IN_LOOK = {
+  fatigue: { icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' }, color: '#FF9500' },
+  stress: { icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' }, color: '#AF52DE' },
+  sleep: { icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' }, color: '#5856D6' },
+  activity: { icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }, color: '#34C759' },
+} as const;
+
+/** The person's usual fatigue today (the forecast's starting point) and how many days they have logged. */
+export function getUsualFatigue(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog, todayKey: string) {
   const history = toHistory(checkIns);
   const state = learnFromHistory(POPULATION, history, weatherLog);
+  return { usual: round1(usualFatigue(state, history, todayKey)), daysOfData: history.length };
+}
+
+/**
+ * Tomorrow's forecast, or null when the model does not have all its inputs: today's check-in (fatigue, sleep, stress,
+ * activity) and today's and tomorrow's temperature. The app never forecasts with missing inputs.
+ */
+export function getForecast({ weather, todayKey, checkIns, weatherLog }: ForecastInput): FatigueForecast | null {
   const checkIn = checkIns[todayKey];
-  const usual = usualFatigue(state, history, todayKey);
   const tomorrowKey = dayKey(addDays(parseDayKey(todayKey), 1));
   const wToday: DayWeather | undefined = weather ? { tMax: weather.tMaxToday, tMin: weather.tMinToday } : weatherLog[todayKey];
   const wTomorrow: DayWeather | undefined = weather
     ? { tMax: weather.tMaxTomorrow, tMin: weather.tMinTomorrow }
     : weatherLog[tomorrowKey];
+  if (!checkIn || !wToday || !wTomorrow) return null;
 
-  const today: DayRecord | undefined = checkIn
-    ? { date: todayKey, fatigue: checkIn.fatigue, sleep: checkIn.sleep, stress: checkIn.stress, activity: checkIn.activity }
-    : undefined;
+  const history = toHistory(checkIns);
+  const state = learnFromHistory(POPULATION, history, weatherLog);
+  const usual = usualFatigue(state, history, todayKey);
+  const today: DayRecord = {
+    date: todayKey,
+    fatigue: checkIn.fatigue,
+    sleep: checkIn.sleep,
+    stress: checkIn.stress,
+    activity: checkIn.activity,
+  };
   const x = buildFeatures(state, today, todayKey, history, usual, wToday, wTomorrow);
   const p = predict(state, x, usual);
+  const weights = weightTable(state);
 
-  // One explanation row per input that moves the forecast by at least 0.05 points.
+  // One explanation row per model input, always. `title` is the factor's name and `detail` says, in words, how it is today.
+  // Status: "none" = the input is as usual / absent today, so it adds nothing to this forecast; "unclear" = it is present
+  // today but the person's weight for it is still uncertain (its 90% interval includes zero, as "Efecte no clar" in
+  // Desencadenants); "effect" = present and the weight is clear.
   const reasons: ForecastReason[] = [];
   let shown = 0;
   const c = p.contributions;
   const v = p.values;
-  const add = (contribution: number, r: Omit<ForecastReason, 'contribution'>) => {
-    if (Math.abs(contribution) < 0.05) return;
-    reasons.push({ ...r, contribution: round1(contribution) });
-    shown += contribution;
+  const add = (feature: FeatureName, present: boolean, r: Omit<ForecastReason, 'contribution' | 'status'>) => {
+    const w = weights[feature];
+    const status: ForecastReason['status'] = !present ? 'none' : w.low90 <= 0 && w.high90 >= 0 ? 'unclear' : 'effect';
+    reasons.push({ ...r, contribution: round1(c[feature]), status });
+    shown += c[feature];
   };
-  if (checkIn) {
-    add(c.fatigue_today, {
-      id: 'fatigue-today',
-      title: 'Com estàs avui',
-      detail: `Avui has marcat ${checkIn.fatigue}/10 de fatiga; el teu habitual és ${formatNumber(usual, 1)}. La fatiga tendeix a durar.`,
-      icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
-      color: '#FF9500',
-    });
-    add(c.sleep, {
-      id: 'sleep',
-      title: comparedWithUsual(v.sleep, 'Has dormit millor del normal', 'Has dormit pitjor del normal'),
-      detail: `Qualitat del son de ${checkIn.sleep}/10 aquesta nit.`,
-      icon: FACTOR_INFO.sleep.icon,
-      color: FACTOR_INFO.sleep.color,
-    });
-    add(c.stress, {
-      id: 'stress',
-      title: comparedWithUsual(v.stress, 'Més estrès del normal', 'Menys estrès del normal'),
-      detail: `Avui has indicat un estrès de ${checkIn.stress}/10.`,
-      icon: FACTOR_INFO.stress.icon,
-      color: FACTOR_INFO.stress.color,
-    });
-    add(c.activity, {
-      id: 'activity',
-      title: comparedWithUsual(v.activity, 'Més activitat física del normal', 'Menys activitat física del normal'),
-      detail: `Avui has fet una activitat física de ${checkIn.activity}/10.`,
-      icon: FACTOR_INFO.activity.icon,
-      color: FACTOR_INFO.activity.color,
-    });
-  }
-  if (wToday && wTomorrow) {
-    const delta = Math.round(wTomorrow.tMax - wToday.tMax);
-    add(c.temp_change, {
-      id: 'temp-change',
-      title: 'Canvi de temperatura',
-      detail: `Demà farà ${Math.abs(delta)} °C ${delta > 0 ? 'més' : 'menys'} que avui (màxima de ${Math.round(wTomorrow.tMax)} °C).`,
-      icon: FACTOR_INFO['temp-change'].icon,
-      color: FACTOR_INFO['temp-change'].color,
-    });
-  }
-  if (wTomorrow) {
-    add(c.heat, {
-      id: 'heat',
-      title: 'Calor',
-      detail: `Demà s'esperen ${Math.round(wTomorrow.tMax)} °C de màxima.`,
-      icon: FACTOR_INFO.heat.icon,
-      color: FACTOR_INFO.heat.color,
-    });
-    add(c.cold, {
-      id: 'cold',
-      title: 'Fred',
-      detail: `Demà la mínima serà de ${Math.round(wTomorrow.tMin)} °C.`,
-      icon: FACTOR_INFO.cold.icon,
-      color: FACTOR_INFO.cold.color,
-    });
-  }
-  const rest = p.expected - usual - shown; // small terms not shown (+ clamping to 0–10)
+  // "As usual" bands: within a quarter of the person's own spread (check-in answers) or half a point (fatigue).
+  const AS_USUAL_Z = 0.25;
+  const AS_USUAL_FATIGUE = 0.5;
+  const vsUsual = (value: number, band: number, more: string, less: string, same: string) =>
+    Math.abs(value) < band ? same : value > 0 ? more : less;
+
+  add('fatigue_today', Math.abs(v.fatigue_today) >= AS_USUAL_FATIGUE, {
+    id: 'fatigue-today',
+    title: "Fatiga d'avui",
+    detail: vsUsual(
+      v.fatigue_today,
+      AS_USUAL_FATIGUE,
+      'Avui estàs més cansat/da del normal',
+      'Avui estàs menys cansat/da del normal',
+      'Avui estàs com sempre',
+    ),
+    ...CHECK_IN_LOOK.fatigue,
+  });
+  add('sleep', Math.abs(v.sleep) >= AS_USUAL_Z, {
+    id: 'sleep',
+    title: 'Son',
+    detail: vsUsual(v.sleep, AS_USUAL_Z, 'Has dormit millor del normal', 'Has dormit pitjor del normal', 'Has dormit com sempre'),
+    ...CHECK_IN_LOOK.sleep,
+  });
+  add('stress', Math.abs(v.stress) >= AS_USUAL_Z, {
+    id: 'stress',
+    title: 'Estrès',
+    detail: vsUsual(v.stress, AS_USUAL_Z, 'Més estrès del normal', 'Menys estrès del normal', 'Estrès com sempre'),
+    ...CHECK_IN_LOOK.stress,
+  });
+  add('activity', Math.abs(v.activity) >= AS_USUAL_Z, {
+    id: 'activity',
+    title: 'Activitat física',
+    detail: vsUsual(
+      v.activity,
+      AS_USUAL_Z,
+      'Més activitat física del normal',
+      'Menys activitat física del normal',
+      'Activitat física com sempre',
+    ),
+    ...CHECK_IN_LOOK.activity,
+  });
+  const delta = wTomorrow.tMax - wToday.tMax;
+  add('temp_change', Math.abs(delta) >= 1, {
+    id: 'temp-change',
+    title: 'Canvi de temperatura',
+    detail:
+      Math.abs(delta) < 1
+        ? 'Demà farà la mateixa temperatura que avui'
+        : Math.abs(delta) >= TEMP_CHANGE_SUDDEN
+          ? `Demà farà bastant ${delta > 0 ? 'més calor' : 'més fred'} que avui`
+          : 'Demà la temperatura canviarà poc',
+    icon: FACTOR_INFO['temp-change'].icon,
+    color: FACTOR_INFO['temp-change'].color,
+  });
+  add('heat', v.heat > 0, {
+    id: 'heat',
+    title: 'Calor',
+    detail: v.heat > 0 ? 'Demà farà calor' : 'Demà no farà calor',
+    icon: FACTOR_INFO.heat.icon,
+    color: FACTOR_INFO.heat.color,
+  });
+  add('cold', v.cold > 0, {
+    id: 'cold',
+    title: 'Fred',
+    detail: v.cold > 0 ? 'Demà farà fred' : 'Demà no farà fred',
+    icon: FACTOR_INFO.cold.icon,
+    color: FACTOR_INFO.cold.color,
+  });
+  const rest = p.expected - usual - shown; // only clamping to 0–10 and rounding
   if (Math.abs(rest) >= 0.05) {
     reasons.push({
       id: 'other',
-      title: 'Altres efectes petits',
-      detail: 'La suma dels factors que gairebé no influeixen avui.',
+      title: 'Límit de l’escala',
+      detail: 'La fatiga no pot passar de 0 a 10.',
       contribution: round1(rest),
+      status: 'effect',
       icon: { ios: 'ellipsis.circle', android: 'more_horiz', web: 'more_horiz' },
       color: '#8E8E93',
     });
   }
-  reasons.sort((a, b) => b.contribution - a.contribution);
+  // Most influential first (largest push up or down on this forecast); factors with no effect today go last.
+  const rank = (r: ForecastReason) => (r.status === 'none' ? -1 : Math.abs(r.contribution));
+  reasons.sort((a, b) => rank(b) - rank(a));
 
   const expected = round1(clamp10(p.expected));
   const label = expected >= 7 ? 'alta' : expected >= 4 ? 'moderada' : 'baixa';
-  const pushing = reasons.filter((r) => r.contribution > 0 && r.id !== 'other').slice(0, 2);
+  const pushing = reasons.filter((r) => r.status === 'effect' && r.contribution > 0 && r.id !== 'other').slice(0, 2);
   const riskText = `Probabilitat d’un dia de fatiga alta: ${Math.round(p.risk * 100)}%.`;
   const summary = pushing.length
     ? `Demà la teva fatiga podria ser ${label}, sobretot per: ${pushing.map((r) => r.title.toLowerCase()).join(' i ')}. ${riskText}`
     : `S’espera una fatiga semblant a la teva habitual. ${riskText}`;
-
-  const missing: FatigueForecast['missing'] = [];
-  if (!wTomorrow) missing.push('temperatura');
-  if (!checkIn) missing.push('registre');
 
   const z80 = 1.2816; // 80% interval
   return {
@@ -216,7 +257,6 @@ export function getForecast({ weather, todayKey, checkIns, weatherLog }: Forecas
     uncertainty: p.uncertainFeature
       ? `Encara no sabem bé com t’afecta ${LABEL[p.uncertainFeature]}: per això l’interval és ampli. Cada registre l’afina.`
       : null,
-    missing,
   };
 }
 

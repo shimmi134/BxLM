@@ -88,7 +88,7 @@ export const Radius = {
 } as const;
 
 /** Space kept free at the bottom of each screen for the tab bar. */
-export const BottomTabInset = Platform.select({ ios: 0, android: 16, web: 96 }) ?? 0;
+export const BottomTabInset = Platform.select({ ios: 0, android: 16, web: 104 }) ?? 0;
 export const MaxContentWidth = 640;
 
 /** Colour that represents a fatigue level 0–10. */

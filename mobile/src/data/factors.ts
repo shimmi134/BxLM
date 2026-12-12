@@ -108,6 +108,11 @@ export type ForecastReason = {
   detail: string;
   /** Points of fatigue (0–10 scale) this input adds to (or, if negative, takes from) the person's usual level. */
   contribution: number;
+  /**
+   * `none`: the input is as usual (or absent) today, so it adds nothing to this forecast. `unclear`: it is present today
+   * but the person's weight for it is still uncertain (90% interval includes zero). `effect`: present, with a clear weight.
+   */
+  status: 'effect' | 'unclear' | 'none';
   icon: Icon;
   color: string;
 };
@@ -128,8 +133,6 @@ export type FatigueForecast = {
   reasons: ForecastReason[];
   /** Why the forecast is uncertain, when one input dominates the uncertainty. */
   uncertainty: string | null;
-  /** Inputs that are missing, so the forecast is less complete. */
-  missing: ('temperatura' | 'registre')[];
 };
 
 /* ------------------------------------------------------------------ */
@@ -208,6 +211,15 @@ export const PRESENT: Record<FactorId, (e: HighFatigueEpisode) => boolean> = {
   stress: (e) => isNum(e.stressPrevZ) && e.stressPrevZ >= THRESHOLDS.personalZ,
   activity: (e) => isNum(e.activityPrevZ) && e.activityPrevZ >= THRESHOLDS.personalZ,
 };
+
+/**
+ * The same classification as `strengthOf`, for what one input adds to one day's forecast (points). A single day's push
+ * has no interval, so there is no "Efecte no clar"; a negative push lowers the expected fatigue.
+ */
+export function contributionStrength(points: number): { label: string; color: string } {
+  if (points < 0) return { label: 'Redueix la fatiga', color: '#34C759' };
+  return strengthOf({ effect: points, low: points, high: points });
+}
 
 export function strengthOf(factor: Pick<TriggerFactor, 'effect' | 'low' | 'high'>): { label: string; color: string } {
   if (factor.low <= 0 && factor.high >= 0) return { label: 'Efecte no clar', color: '#8E8E93' };
