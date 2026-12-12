@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Card, Section, SFIcon } from '@/components/ui';
-import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
+import { Colors, Ink, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { VOICE_LANG } from '@/lib/voice/dialogue';
 import { say, stopVoice } from '@/lib/voice/speech';
@@ -91,8 +91,8 @@ export function VoiceModeChoice({ first, onDone }: { first: boolean; onDone?: ()
         </Text>
         {phase !== 'idle' ? (
           <View style={styles.status} accessibilityLiveRegion="polite">
-            <SFIcon icon={MIC} size={15} color={phase === 'listening' ? Colors.red : Colors.blue} />
-            <Text style={[Type.footnote, { color: phase === 'listening' ? Colors.red : Colors.blue }]}>
+            <SFIcon icon={MIC} size={15} color={phase === 'listening' ? Ink.red : Ink.blue} />
+            <Text style={[Type.footnote, { color: phase === 'listening' ? Ink.red : Ink.blue }]}>
               {phase === 'listening' ? 'T’escolto: digues sí o no' : 'Pregunta en veu alta…'}
             </Text>
           </View>

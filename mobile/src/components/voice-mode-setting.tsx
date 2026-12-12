@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button, Card, IconTile, Section, Separator } from '@/components/ui';
-import { Colors, Spacing, Type } from '@/constants/theme';
+import { Colors, Ink, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { VOICE_LANG } from '@/lib/voice/dialogue';
 import { getVoiceSupport } from '@/lib/voice/speech';
@@ -62,7 +62,7 @@ export function VoiceModeSetting() {
             <View style={{ flex: 1 }}>
               <Text style={Type.body}>Activa’l dient «Mode veu»</Text>
               {status ? (
-                <Text style={[Type.footnote, { color: wakeStatus === 'error' ? Colors.red : Colors.secondaryLabel }]}>
+                <Text style={[Type.footnote, { color: wakeStatus === 'error' ? Ink.red : Colors.secondaryLabel }]}>
                   {status}
                 </Text>
               ) : null}

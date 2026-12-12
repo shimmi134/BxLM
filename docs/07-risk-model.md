@@ -24,7 +24,13 @@ Why this definition:
   **In the app** the daily check-in asks it as one yes/no ("new symptoms, or worse and lasting more than 24 h?"). A "yes" day gets no forecast
   and is **left out of learning** (both pairs that touch it), of the usual fatigue and of the sleep/stress/activity baselines (`relapse` in
   `risk-model.ts`): a relapse is not predictable, so it must not teach the model what a pseudo-relapse looks like. It is never counted as a
-  high-fatigue day. The Python reference has no such flag; the parity fixtures have none, so they still match.
+  high-fatigue day. The **30 days after the last "yes"** are left out the same way (`RELAPSE_RECOVERY_DAYS`, `markRelapseRecovery`): in the
+  McDonald criteria (2010 revision, Polman et al., *Ann Neurol* 2011) and in trial relapse definitions, symptoms starting within 30 days of a
+  relapse's onset belong to the same relapse. ⚠️ Counting from the last "yes" instead of the onset, to cover recovery, is our choice.
+  Recovery **ends earlier** when fatigue is back near its pre-relapse level: from the first of 3 logged days in a row at or below the plain
+  mean fatigue of the (up to 90) logged days before the relapse began + 0.5 points, the days count again (`RECOVERY_NORMAL_RUN`,
+  `RECOVERY_NORMAL_MARGIN`; ⚠️ team choice: one good day is not enough, 0.5 is Demà's "com sempre" band). With fewer than 5 days before the
+  relapse, recovery lasts the whole 30 days. Demà shows until when the app is not learning. The smoke test checks that the learnt weights equal those of a history without those days. The Python reference has no such flag; the parity fixtures have none, so they still match.
 - **Pseudo-relapse risk shown on Demà:** the probability of a high-fatigue day, in words: baix (< 20%), moderat (20–50%), alt (≥ 50%, i.e. the
   expected fatigue reaches the high-fatigue rule). ⚠️ The 20% / 50% cut-offs are a team design choice.
 

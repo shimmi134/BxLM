@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Card, Section, SFIcon } from '@/components/ui';
-import { Colors, Spacing, Tints, Type } from '@/constants/theme';
+import { Colors, Ink, Spacing, Tints, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { VOICE_LANG, type CheckInField, type CheckInValues } from '@/lib/voice/dialogue';
 import { getVoiceSupport, type VoiceSupport } from '@/lib/voice/speech';
@@ -67,8 +67,8 @@ export function VoiceCheckIn({
         {running ? (
           <View style={styles.block} accessibilityLiveRegion="polite">
             <View style={styles.statusRow}>
-              <SFIcon icon={listening ? MIC : SPEAKER} size={17} color={listening ? Colors.red : Colors.blue} />
-              <Text style={[Type.subheadline, { color: listening ? Colors.red : Colors.blue }]}>
+              <SFIcon icon={listening ? MIC : SPEAKER} size={17} color={listening ? Ink.red : Ink.blue} />
+              <Text style={[Type.subheadline, { color: listening ? Ink.red : Ink.blue }]}>
                 {listening ? 'T’escolto…' : 'Pregunta'}
               </Text>
             </View>
@@ -90,8 +90,8 @@ export function VoiceCheckIn({
         {voice.alert ? (
           <View style={styles.alert}>
             <View style={styles.statusRow}>
-              <SFIcon icon={WARNING} size={17} color={Colors.red} />
-              <Text style={[Type.headline, { color: Colors.red }]}>Podria ser un brot</Text>
+              <SFIcon icon={WARNING} size={17} color={Ink.red} />
+              <Text style={[Type.headline, { color: Ink.red }]}>Podria ser un brot</Text>
             </View>
             <Text style={Type.subheadline}>
               Has dit que tens símptomes nous, o que han empitjorat i et duren més de 24 hores. Parla amb la teva unitat

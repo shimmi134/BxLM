@@ -12,10 +12,12 @@
  *   needs to be saved.
  * - Pure TypeScript, no React Native imports: it is checked against the Python reference by model/ts/parityCheck.ts.
  *
- * - Days with possible relapse symptoms (`relapse`) are left out of everything the model learns: the learning pairs, the
- *   usual fatigue and the sleep/stress/activity baselines. Only pseudo-relapse days are predictable, so only they may teach it.
+ * - Days with possible relapse symptoms (`relapse`), and their recovery (up to RELAPSE_RECOVERY_DAYS after the last of them,
+ *   less if fatigue is back to its pre-relapse level first), are left out of
+ *   everything the model learns: the learning pairs, the usual fatigue and the sleep/stress/activity baselines. Only
+ *   pseudo-relapse days are predictable, so only they may teach it.
  *
- * Details, evidence and limits: docs/07-risk-model.md. Not a diagnosis: relapses are out of scope (see SafetyCard).
+ * Details, evidence and limits: docs/07-risk-model.md. Not a diagnosis: relapses are out of scope (see RelapseAlert).
  */
 
 export const BAD_DAY_DELTA = 1.5; // fatigue points above usual
@@ -26,6 +28,18 @@ export const BAD_DAY_ABSOLUTE = 7; // ...or this absolute level (0–10)
 export const BASELINE_WINDOW_DAYS = 90;
 export const USUAL_WINDOW_DAYS = 90; // usual fatigue = mean of the last 90 rated days, without the weather's known effect
 export const MIN_DAYS_FOR_BASELINE = 5; // fewer days of an input -> it counts as "as usual" (contributes 0)
+/**
+ * Days after a possible-relapse day that are still left out of learning (recovery). Symptoms starting within 30 days of a
+ * relapse's onset count as the same relapse in the McDonald criteria (2010 revision, Polman et al., Ann Neurol 2011) and in
+ * trial relapse definitions. ⚠️ We count from the last "yes" (not the onset) to also cover recovery: a team choice.
+ */
+export const RELAPSE_RECOVERY_DAYS = 30;
+/**
+ * Recovery ends earlier once fatigue is back near its pre-relapse level for this many logged days in a row, at most this
+ * many points above it. ⚠️ Team choice: 3 days so one good day is not enough; 0.5 points is the band Demà calls "com sempre".
+ */
+export const RECOVERY_NORMAL_RUN = 3;
+export const RECOVERY_NORMAL_MARGIN = 0.5;
 
 /** A high-fatigue day: at least usual + 1.5 points, or at least 7/10. The same rule as the forecast's risk. */
 export function isHighFatigueDay(fatigue: number, usual: number): boolean {
@@ -54,6 +68,8 @@ export type DayRecord = {
   activity?: number | null; // 0–10
   /** Possible relapse that day (new symptoms or > 24 h): the day is ignored for learning and baselines. */
   relapse?: boolean;
+  /** Within RELAPSE_RECOVERY_DAYS after a possible-relapse day: ignored like one (set by `markRelapseRecovery`). */
+  recovery?: boolean;
 };
 
 export type DayWeather = { tMax: number; tMin: number };
@@ -104,10 +120,13 @@ function erfc(x: number): number {
   return x >= 0 ? r : 2 - r;
 }
 
-/** Days strictly before `date` (possible-relapse days left out), most recent first, within the window. */
+/** True for days the model must not learn from: a possible relapse or its recovery. */
+const leftOut = (d: DayRecord) => d.relapse === true || d.recovery === true;
+
+/** Days strictly before `date` (relapse and recovery days left out), most recent first, within the window. */
 function recent(history: DayRecord[], date: string, window = BASELINE_WINDOW_DAYS): DayRecord[] {
   return history
-    .filter((d) => d.date < date && !d.relapse)
+    .filter((d) => d.date < date && !leftOut(d))
     .sort((a, b) => (a.date < b.date ? 1 : -1))
     .slice(0, window);
 }
@@ -116,6 +135,60 @@ const shiftDay = (key: string, days: number) => {
   const [y, m, d] = key.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 };
+
+/**
+ * Recovery after a possible relapse: the days after the last "yes", up to RELAPSE_RECOVERY_DAYS, are marked `recovery`
+ * (left out of learning). It ends earlier when fatigue is back near its pre-relapse level: from the first of
+ * RECOVERY_NORMAL_RUN logged days in a row at or below that level + RECOVERY_NORMAL_MARGIN, the days count again.
+ * The pre-relapse level is the plain mean fatigue of the (up to USUAL_WINDOW_DAYS) logged days before the relapse began;
+ * with fewer than MIN_DAYS_FOR_BASELINE of them, recovery always lasts the full window. Idempotent; returns new records.
+ */
+export function markRelapseRecovery(history: DayRecord[]): DayRecord[] {
+  const days = [...history].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const relapseDays = days.filter((d) => d.relapse).map((d) => d.date);
+  if (!relapseDays.length) return history.some((d) => d.recovery) ? history.map((d) => ({ ...d, recovery: false })) : history;
+
+  // For each relapse day that starts a recovery (the last "yes" before a normal-answer day), the date recovery ends.
+  const endOf = new Map<string, string>();
+  const recoveryEnd = (last: string): string => {
+    const cached = endOf.get(last);
+    if (cached) return cached;
+    const windowEnd = shiftDay(last, RELAPSE_RECOVERY_DAYS); // last day that can still be recovery
+    // The relapse episode began at the first "yes" of a chain of "yes" days less than RELAPSE_RECOVERY_DAYS apart.
+    let onset = last;
+    for (let k = relapseDays.indexOf(last) - 1; k >= 0 && relapseDays[k] >= shiftDay(onset, -RELAPSE_RECOVERY_DAYS); k--) {
+      onset = relapseDays[k];
+    }
+    const before = days
+      .filter((d) => d.date < onset && !d.relapse && isNum(d.fatigue))
+      .slice(-USUAL_WINDOW_DAYS)
+      .map((d) => d.fatigue as number);
+    let end = shiftDay(windowEnd, 1); // default: the whole window is recovery
+    if (before.length >= MIN_DAYS_FOR_BASELINE) {
+      const level = before.reduce((a, b) => a + b, 0) / before.length + RECOVERY_NORMAL_MARGIN;
+      const after = days.filter((d) => d.date > last && d.date <= windowEnd && !d.relapse);
+      for (let k = 0; k + RECOVERY_NORMAL_RUN <= after.length; k++) {
+        const run = after.slice(k, k + RECOVERY_NORMAL_RUN);
+        if (run.every((d) => isNum(d.fatigue) && (d.fatigue as number) <= level)) {
+          end = after[k].date;
+          break;
+        }
+      }
+    }
+    endOf.set(last, end);
+    return end;
+  };
+
+  return history.map((d) => {
+    let last: string | null = null; // the latest relapse day strictly before d
+    for (const r of relapseDays) {
+      if (r < d.date) last = r;
+      else break;
+    }
+    const recovery = !d.relapse && last !== null && d.date < recoveryEnd(last);
+    return recovery === Boolean(d.recovery) ? d : { ...d, recovery };
+  });
+}
 
 /** z-score of today's value against the person's own recent values; 0 = as usual or not enough data. */
 function personalZ(today: number | null | undefined, past: (number | null | undefined)[]): number {
@@ -228,22 +301,27 @@ export function update(state: PersonalState, x: number[], fatigueDelta: number):
 /**
  * Rebuild the person's model from what is stored: for every day D with a check-in and a check-in on D+1, learn
  * "inputs of D (and weather of D and D+1) → fatigue of D+1". Deterministic, so there is no extra state to keep in sync.
+ * `onLearn` (optional) is called after each learning day with the date of D+1 (when its fatigue became known) and the new
+ * state, e.g. to chart how a weight changed over time.
  */
 export function learnFromHistory(
   pop: PopulationWeights,
   history: DayRecord[],
   weather: Record<string, DayWeather>,
+  onLearn?: (date: string, state: PersonalState) => void,
 ): PersonalState {
   let state = createPersonalState(pop);
-  const byDate = new Map(history.map((d) => [d.date, d]));
-  const days = [...history].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const marked = markRelapseRecovery(history);
+  const byDate = new Map(marked.map((d) => [d.date, d]));
+  const days = [...marked].sort((a, b) => (a.date < b.date ? -1 : 1));
   for (const today of days) {
     const tomorrow = byDate.get(shiftDay(today.date, 1));
     if (!tomorrow || !isNum(tomorrow.fatigue)) continue;
-    if (today.relapse || tomorrow.relapse) continue; // a relapse is not a predictable day: don't learn from it
-    const usual = usualFatigue(state, history, today.date, weather);
-    const x = buildFeatures(state, today, today.date, history, usual, weather[today.date], weather[tomorrow.date]);
+    if (leftOut(today) || leftOut(tomorrow)) continue; // a relapse (or its recovery) is not predictable: don't learn from it
+    const usual = usualFatigue(state, marked, today.date, weather);
+    const x = buildFeatures(state, today, today.date, marked, usual, weather[today.date], weather[tomorrow.date]);
     state = update(state, x, tomorrow.fatigue - usual);
+    onLearn?.(tomorrow.date, state);
   }
   return state;
 }

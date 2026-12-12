@@ -5,8 +5,8 @@
  * simulated patient (demo mode) to see how it works.
  */
 import { useMemo, useState } from 'react';
-import { Alert, Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
+import { Alert, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { SlidingSegmented } from '@/components/sliding-segmented';
 import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
@@ -23,9 +23,11 @@ import {
 import { formatLongDate, formatShortDate, parseDayKey } from '@/lib/dates';
 import { exportPdf } from '@/lib/export-pdf';
 import { getTriggersReport } from '@/lib/forecast';
+import { RELAPSE_RECOVERY_DAYS } from '@/lib/risk-model';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { buildTriggersReportHtml } from '@/lib/report-html';
 import { useAppData } from '@/lib/store';
+import { trendGeometry } from '@/lib/trend';
 
 const PERIODS: { value: ReportPeriod; label: string }[] = [
   { value: '90d', label: '90 dies' },
@@ -56,6 +58,8 @@ export default function TriggersScreen() {
   );
   const [exporting, setExporting] = useState(false);
   const factors = useMemo(() => [...report.factors].sort((a, b) => b.effect - a.effect), [report]);
+  // The factor whose chart is open (one at a time).
+  const [openFactor, setOpenFactor] = useState<TriggerFactor['id'] | null>(null);
 
   const onExport = async () => {
     setExporting(true);
@@ -105,12 +109,17 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Els consells són orientatius.">
+        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Toca un factor per veure com ha canviat. Els consells són orientatius.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
               {i > 0 ? <Separator inset={54} /> : null}
-              <FactorRow factor={f} />
+              <FactorRow
+                factor={f}
+                open={openFactor === f.id}
+                onPress={() => setOpenFactor((cur) => (cur === f.id ? null : f.id))}
+              />
+              {openFactor === f.id ? <EffectTrend factor={f} report={report} /> : null}
             </View>
           ))}
         </Card>
@@ -142,7 +151,7 @@ export default function TriggersScreen() {
       {report.relapseDays.length ? (
         <Section
           title="Possibles brots"
-          footer="Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.">
+          footer={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
           <Card>
             {report.relapseDays.map((d, i) => (
               <View key={d.toISOString()}>
@@ -205,11 +214,16 @@ function factorNote(factor: TriggerFactor): string {
  * One factor, laid out like the reasons on "Demà": its icon as the bullet, its name and, small and grey, a tip to lower it.
  * On the right, how much it affects you (same labels as before) and its points, small.
  */
-function FactorRow({ factor }: { factor: TriggerFactor }) {
+function FactorRow({ factor, open, onPress }: { factor: TriggerFactor; open: boolean; onPress: () => void }) {
   const s = strengthOf(factor);
   const textColor = inkOf(s.color);
   return (
-    <View style={styles.factor}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ expanded: open }}
+      accessibilityHint="Mostra com ha canviat l'efecte en el període"
+      style={({ pressed }) => [styles.factor, pressed && { backgroundColor: Colors.fill }]}>
       <View style={styles.factorIcon}>
         <SFIcon icon={factor.icon} size={22} color={factor.color} />
       </View>
@@ -223,6 +237,55 @@ function FactorRow({ factor }: { factor: TriggerFactor }) {
         </View>
         <Text style={styles.points}>{`${formatSigned(factor.effect)} punts`}</Text>
       </View>
+      <SFIcon
+        icon={open ? { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' } : { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' }}
+        size={14}
+        color={Colors.tertiaryLabel}
+      />
+    </Pressable>
+  );
+}
+
+/** How the factor's effect (points) changed over the chosen period: one minimal line on a scale that fits it, with labelled ticks. */
+function EffectTrend({ factor, report }: { factor: TriggerFactor; report: TriggersReport }) {
+  const [width, setWidth] = useState(0);
+  const H = 96;
+  const AXIS = 34; // right gutter for the tick labels
+  const g = width > 0 ? trendGeometry(factor.trend, 2, 6, width - AXIS - 6, H - 12) : null;
+  const ink = inkOf(factor.color);
+  return (
+    <View style={styles.trend}>
+      <View onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)} style={{ height: H }}>
+        {g ? (
+          <Svg width={width} height={H} accessibilityLabel={`Evolució de l'efecte de ${factor.name}, en punts`}>
+            {g.ticks.map((t) => (
+              <Line
+                key={`l${t.value}`}
+                x1={1}
+                x2={width - AXIS}
+                y1={t.y}
+                y2={t.y}
+                stroke={t.value === 0 ? '#8E8E93' : '#C7C7CC'}
+                strokeWidth={1.2}
+                strokeLinecap="round"
+                strokeDasharray="0.1 4"
+              />
+            ))}
+            {g.ticks.map((t) => (
+              <SvgText key={`t${t.value}`} x={width} y={t.y + 3.5} fontSize={10} fill={Colors.secondaryLabel} textAnchor="end">
+                {formatSigned(t.value, g.decimals)}
+              </SvgText>
+            ))}
+            <Path d={g.path} fill="none" stroke={ink} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <Circle cx={g.end.x} cy={g.end.y} r={3} fill={ink} />
+          </Svg>
+        ) : null}
+      </View>
+      <View style={[styles.timelineLabels, { paddingRight: AXIS, marginTop: 2 }]}>
+        <Label>{formatShortDate(report.periodStart, false)}</Label>
+        <Label>Avui</Label>
+      </View>
+      <Label style={{ marginTop: 2 }}>Efecte en punts de fatiga, segons el que l&apos;app sabia cada dia.</Label>
     </View>
   );
 }
@@ -365,6 +428,7 @@ const styles = StyleSheet.create({
   emptyEpisodes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   factor: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   factorIcon: { width: 26, alignItems: 'center' },
+  trend: { paddingLeft: 54, paddingRight: Spacing.lg, paddingBottom: Spacing.md },
   factorRight: { alignItems: 'flex-end', gap: 3 },
   strengthTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
   strengthText: { ...Type.caption1, fontWeight: '600' },

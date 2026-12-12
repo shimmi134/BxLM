@@ -25,9 +25,12 @@ import {
   BAD_DAY_ABSOLUTE,
   BAD_DAY_DELTA,
   buildFeatures,
+  FEATURE_NAMES,
   inputZ,
   isHighFatigueDay,
   MIN_DAYS_FOR_BASELINE,
+  markRelapseRecovery,
+  RELAPSE_RECOVERY_DAYS,
   learnFromHistory,
   predict,
   usualFatigue,
@@ -56,15 +59,38 @@ const FEATURE_OF: Record<FactorId, FeatureName> = {
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const clamp10 = (v: number) => Math.max(0, Math.min(10, v));
 
+/** The stored check-ins as model records, with relapse days and their recovery marked (both left out of learning). */
 function toHistory(checkIns: Record<string, CheckIn>): DayRecord[] {
-  return Object.values(checkIns).map((c) => ({
-    date: c.date,
-    fatigue: c.fatigue,
-    sleep: c.sleep,
-    stress: c.stress,
-    activity: c.activity,
-    relapse: c.relapseSymptoms === true,
-  }));
+  return markRelapseRecovery(
+    Object.values(checkIns).map((c) => ({
+      date: c.date,
+      fatigue: c.fatigue,
+      sleep: c.sleep,
+      stress: c.stress,
+      activity: c.activity,
+      relapse: c.relapseSymptoms === true,
+    })),
+  );
+}
+
+/**
+ * When today falls in the recovery after a possible relapse (today not a "yes"): the last relapse day and the latest day
+ * recovery can last, so Demà can say the app is not learning until then. Null once recovery is over: the window has passed,
+ * or fatigue was back near its pre-relapse level for a few days in a row (see `markRelapseRecovery`).
+ */
+export function getRelapseRecovery(checkIns: Record<string, CheckIn>, todayKey: string): { lastRelapse: Date; until: Date } | null {
+  if (checkIns[todayKey]?.relapseSymptoms) return null;
+  const history = toHistory(checkIns);
+  const last = history
+    .filter((d) => d.relapse && d.date < todayKey)
+    .map((d) => d.date)
+    .sort()
+    .pop();
+  if (!last) return null;
+  const until = addDays(parseDayKey(last), RELAPSE_RECOVERY_DAYS);
+  if (dayKey(until) < todayKey) return null;
+  const ended = history.some((d) => d.date > last && d.date <= todayKey && !d.relapse && !d.recovery);
+  return ended ? null : { lastRelapse: parseDayKey(last), until };
 }
 
 /* ------------------------------------------------------------------ */
@@ -94,7 +120,7 @@ const CHECK_IN_LOOK = {
 
 /** Rated days before `dateKey`: with fewer than MIN_DAYS_FOR_BASELINE, "usual" is still the population mean. */
 const usualFromPopulation = (history: DayRecord[], dateKey: string) =>
-  history.filter((d) => d.date < dateKey && d.fatigue != null && !d.relapse).length < MIN_DAYS_FOR_BASELINE;
+  history.filter((d) => d.date < dateKey && d.fatigue != null && !d.relapse && !d.recovery).length < MIN_DAYS_FOR_BASELINE;
 
 /** The person's usual fatigue today (the forecast's starting point), and whether it is still the population mean. */
 export function getUsualFatigue(checkIns: Record<string, CheckIn>, weatherLog: WeatherLog, todayKey: string) {
@@ -274,7 +300,8 @@ export function getWeek(
     const key = dayKey(date);
     const ci = checkIns[key];
     const fatigue = ci?.fatigue ?? null;
-    const high = fatigue !== null && !ci?.relapseSymptoms && isHighFatigueDay(fatigue, usualFatigue(state, history, key, weatherLog));
+    const leftOut = history.some((d) => d.date === key && (d.relapse || d.recovery));
+    const high = fatigue !== null && !leftOut && isHighFatigueDay(fatigue, usualFatigue(state, history, key, weatherLog));
     return { date, value: fatigue, high, kind: ago === 0 ? 'today' : 'past' };
   });
   return [
@@ -302,8 +329,11 @@ export function getTriggersReport(
   period: ReportPeriod = '90d',
 ): TriggersReport {
   const history = toHistory(checkIns);
-  const state = learnFromHistory(POPULATION, history, weatherLog);
+  // Keep each learning day's weights too, to chart how every factor's effect changed over the period.
+  const learnt: { date: string; mean: number[] }[] = [];
+  const state = learnFromHistory(POPULATION, history, weatherLog, (date, s) => learnt.push({ date, mean: s.mean }));
   const table = weightTable(state);
+  const byDate = new Map(history.map((d) => [d.date, d]));
   const end = startOfDay(today);
   const firstKey = Object.keys(checkIns).sort()[0];
   const periodDays =
@@ -328,13 +358,20 @@ export function getTriggersReport(
     // Same high-fatigue rule as the forecast: ≥ usual + 1.5 or ≥ 7, with the usual level the person had at that date.
     const usual = usualFatigue(state, history, key, weatherLog);
     const relapse = ci?.relapseSymptoms === true;
-    daily.push({ date, fatigue: ci?.fatigue ?? null, tMax: w?.tMax ?? null, high: ci && !relapse ? isHighFatigueDay(ci.fatigue, usual) : false });
+    const recovery = byDate.get(key)?.recovery === true;
+    daily.push({
+      date,
+      fatigue: ci?.fatigue ?? null,
+      tMax: w?.tMax ?? null,
+      high: ci && !relapse && !recovery ? isHighFatigueDay(ci.fatigue, usual) : false,
+    });
     if (!ci) continue;
     days.push({
       date,
       fatigue: ci.fatigue,
       usual,
       relapse,
+      recovery,
       usualFromPopulation: usualFromPopulation(history, key),
       fatiguePrev: prev?.fatigue ?? null,
       usualPrev: prev ? usualFatigue(state, history, prevKey, weatherLog) : null,
@@ -351,9 +388,20 @@ export function getTriggersReport(
     });
   }
 
+  // Weights at the end of each day of the period: the last learning day on or before it (the population prior before any).
+  const weightsByDay: number[][] = [];
+  let k = 0;
+  let current = state.priorMean;
+  for (const d of daily) {
+    const key = dayKey(d.date);
+    while (k < learnt.length && learnt[k].date <= key) current = learnt[k++].mean;
+    weightsByDay.push(current);
+  }
+
   const factors: TriggerFactor[] = (Object.keys(FACTOR_INFO) as FactorId[]).map((id) => {
     const row = table[FEATURE_OF[id]];
     const ref = EFFECT_REFERENCE[id];
+    const fi = FEATURE_NAMES.indexOf(FEATURE_OF[id]);
     const a = row.low90 * ref;
     const b = row.high90 * ref;
     return {
@@ -363,6 +411,7 @@ export function getTriggersReport(
       low: round1(Math.min(a, b)),
       high: round1(Math.max(a, b)),
       daysObserved: days.filter((d) => PRESENT[id](d)).length,
+      trend: weightsByDay.map((w) => w[fi] * ref),
       presentOn: PRESENT[id],
     };
   });
@@ -381,11 +430,12 @@ export function getTriggersReport(
     demo,
     daysLearnt: state.nDays,
     factors,
-    // A possible relapse is not a pseudo-relapse: those days are listed apart, never as high-fatigue episodes.
+    // A possible relapse (or its recovery) is not a pseudo-relapse: never a high-fatigue episode; relapse days are listed apart.
     episodes: days
-      .filter((d) => !d.relapse && isHighFatigueDay(d.fatigue, d.usual))
+      .filter((d) => !d.relapse && !d.recovery && isHighFatigueDay(d.fatigue, d.usual))
       .sort((x, y) => y.date.getTime() - x.date.getTime()),
     relapseDays: days.filter((d) => d.relapse).map((d) => d.date).reverse(),
+    recoveryDaysLogged: days.filter((d) => d.recovery).length,
     daily,
   };
 }

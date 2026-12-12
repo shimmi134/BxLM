@@ -19,7 +19,7 @@ export function VoiceModeBar() {
   if (!modeActive) return null;
 
   const listening = modePhase === 'listening';
-  const color = listening ? Colors.red : Colors.blue;
+  const color = listening ? Ink.red : Ink.blue;
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom: (insets.bottom > 0 ? insets.bottom : 18) + 76 }]}>
       <View style={styles.bar} accessibilityLiveRegion="polite">

@@ -9,7 +9,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 
 import { ConsentSheet } from '@/components/consent-sheet';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
-import { RelapseAlert, SafetyCard } from '@/components/safety-card';
+import { RelapseAlert } from '@/components/relapse-alert';
 import { VoiceCheckIn } from '@/components/voice-check-in';
 import { VoiceModeSetting } from '@/components/voice-mode-setting';
 import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
@@ -84,7 +84,6 @@ export default function TodayScreen() {
   return (
     <Screen title="Avui">
       {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
-      <SafetyCard />
       <VoiceModeSetting />
       <Section title="Privacitat">
         <Card>
@@ -210,13 +209,6 @@ function CheckInForm() {
           onPress={submit}
           disabled={missing > 0 || sending}
         />
-        <Text style={styles.submitHint}>
-          {missing > 0
-            ? missing === 1
-              ? 'Falta 1 resposta'
-              : `Falten ${missing} respostes`
-            : 'Tot a punt. Triges menys de 10 segons cada dia.'}
-        </Text>
       </View>
     </>
   );
@@ -302,7 +294,6 @@ const styles = StyleSheet.create({
     borderColor: Colors.separator,
   },
   submit: { marginTop: -Spacing.md, marginBottom: Spacing.xxl, gap: Spacing.sm },
-  submitHint: { ...Type.footnote, color: Colors.secondaryLabel, textAlign: 'center' },
   doneCard: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm, marginBottom: Spacing.xxl - 4 },
   doneIcon: { marginBottom: Spacing.xs },
   center: { textAlign: 'center' },
