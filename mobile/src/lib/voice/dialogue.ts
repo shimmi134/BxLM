@@ -3,6 +3,18 @@
  * Same four 0–10 questions as the sliders on the Avui tab, then the same relapse-symptoms yes/no, then a read-back.
  */
 
+import type { ListenErrorCode } from '@/lib/voice/speech';
+
+/** Errors that end the dialogue (asking again would not help). */
+export const FATAL_MESSAGES: Partial<Record<ListenErrorCode, string>> = {
+  'not-allowed': 'Cal permís per fer servir el micròfon i el reconeixement de veu.',
+  'service-not-allowed': 'El reconeixement de veu no està disponible en aquest dispositiu.',
+  'language-not-supported': 'El reconeixement de veu en català no està disponible en aquest dispositiu.',
+  network: 'El reconeixement de veu necessita connexió a internet en aquest dispositiu.',
+  'audio-capture': "No s'ha pogut fer servir el micròfon.",
+  unavailable: 'El reconeixement de veu no està disponible aquí.',
+};
+
 export type CheckInField = 'fatigue' | 'stress' | 'sleep' | 'activity';
 export type CheckInValues = Record<CheckInField, number>;
 

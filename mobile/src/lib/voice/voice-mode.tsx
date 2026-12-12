@@ -17,8 +17,8 @@ import { useAppData } from '@/lib/store';
 import { COMMAND_WORDS } from '@/lib/voice/commands';
 import { VOICE_LANG } from '@/lib/voice/dialogue';
 import { buildScreen, TAB_HREF, tabOfPath } from '@/lib/voice/screens';
-import { runVoiceSession } from '@/lib/voice/session';
-import { listenOnce, requestVoicePermission, say, stopVoice } from '@/lib/voice/speech';
+import { runVoiceSession, type SessionStart } from '@/lib/voice/session';
+import { listenOnce, requestVoicePermission, say, skipSpeaking, stopVoice } from '@/lib/voice/speech';
 import { isWakeAvailable, startWake } from '@/lib/voice/wake';
 
 const SETTING_KEY = 'bxlm.voiceMode.v1';
@@ -43,6 +43,8 @@ type VoiceMode = {
   modeHeard: string;
   startMode: () => void;
   stopMode: () => void;
+  /** Cuts what Mode veu is saying and listens at once. */
+  skipSpeech: () => void;
   /** True when the check-in should start by voice (asked by Mode veu), until the check-in card picks it up. */
   pendingStart: boolean;
   clearPendingStart: () => void;
@@ -102,7 +104,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
     AsyncStorage.setItem(SETTING_KEY, on ? 'on' : 'off').catch(() => {});
   }, []);
 
-  const runMode = useCallback(async (greet: boolean) => {
+  const runMode = useCallback(async (start: SessionStart) => {
     const id = ++runId.current;
     const check = () => {
       if (runId.current !== id) throw new Stopped();
@@ -143,7 +145,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
           goTo: (tab) => router.navigate(TAB_HREF[tab]),
           screen: (tab) => buildScreen(tab, dataRef.current),
         },
-        greet,
+        start,
       );
       if (end === 'checkIn' && runId.current === id) {
         resumeAfterCheckIn.current = true;
@@ -161,7 +163,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
 
   const startMode = useCallback(() => {
     stopVoice();
-    runMode(true);
+    runMode('start');
   }, [runMode]);
 
   const stopMode = useCallback(() => {
@@ -177,7 +179,8 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (wasBusy.current && !busy && resumeAfterCheckIn.current) {
       resumeAfterCheckIn.current = false;
-      runMode(false);
+      // Check-in sent: offer tomorrow's forecast. Stopped or not finished: just carry on where the person is.
+      runMode(dataRef.current.todayCheckIn ? 'afterCheckIn' : 'resume');
     }
     wasBusy.current = busy;
   }, [busy, runMode]);
@@ -224,7 +227,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
       setPendingStart(false);
       if (resumeAfterCheckIn.current) {
         resumeAfterCheckIn.current = false;
-        runMode(false);
+        runMode('resume');
       }
     }, 8000);
     return () => clearTimeout(t);
@@ -244,6 +247,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
       modeHeard,
       startMode,
       stopMode,
+      skipSpeech: skipSpeaking,
       pendingStart,
       clearPendingStart,
       setVoiceBusy,
