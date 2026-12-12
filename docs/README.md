@@ -9,8 +9,10 @@ Team: **Sami, Marc, Miquel, Guillem**. Research compiled on 2026-12-11.
 | [`03-domain-background.md`](03-domain-background.md) | Clinical facts: relapse vs pseudo-relapse, heat/Uhthoff evidence, fatigue triggers, ALS differences |
 | [`04-hidden-cost.md`](04-hidden-cost.md) | Dependency process, waiting times, cost-of-illness figures, informal-care valuation, metric design |
 | [`05-modelling-and-design.md`](05-modelling-and-design.md) | Interpretable modelling options, evaluation, capture UX, privacy (GDPR), MDR/AI Act notes |
-| [`07-risk-model.md`](07-risk-model.md) | The next-day fatigue model: bad-day definition, variables, starting weights from the ETH data, results, how to run `model/` |
 | [`06-open-questions.md`](06-open-questions.md) | Questions for the mentors; fill in the answers as you get them |
+| [`07-risk-model.md`](07-risk-model.md) | The next-day fatigue model: bad-day definition, variables, starting weights from the ETH data, results, how to run `model/` |
+| [`08-wearables-health-connect.md`](08-wearables-health-connect.md) | Reading Garmin/wearable data into our app: Health Connect (what Garmin shares, record types, permissions), Garmin Connect API, Connect IQ, iPhone |
+| [`09-voice-capture.md`](09-voice-capture.md) | Capturing daily values by speech: ASR options incl. Catalan, guided dialogue vs LLM extraction, watch/assistant entry points, dysarthria, privacy |
 | [`decisions.md`](decisions.md) | Team decisions log |
 
 **Conventions**

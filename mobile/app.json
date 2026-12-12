@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "El meu dia amb EM",
-    "slug": "el-meu-dia-amb-em",
+    "slug": "bxlm-demamillor",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,7 +9,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "cat.bitsxlamarato.elmeudiaambem"
+      "bundleIdentifier": "cat.bitsxlamarato.elmeudiaambem",
+      "infoPlist": {
+        "NSSpeechRecognitionUsageDescription": "Convertim les teves respostes parlades en números del 0 al 10. No desem cap gravació ni cap transcripció.",
+        "NSMicrophoneUsageDescription": "Fem servir el micròfon perquè puguis respondre el registre diari amb la veu. No desem cap gravació."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -27,6 +31,7 @@
         "android.permission.health.READ_EXERCISE",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECORD_AUDIO",
         "android.permission.SCHEDULE_EXACT_ALARM"
       ]
     },
@@ -52,6 +57,13 @@
           "locationWhenInUsePermission": "Fem servir la teva ubicació aproximada per saber quina temperatura farà demà on ets i preveure la teva fatiga."
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Fem servir el micròfon perquè puguis respondre el registre diari amb la veu. No desem cap gravació.",
+          "speechRecognitionPermission": "Convertim les teves respostes parlades en números del 0 al 10. No desem cap gravació ni cap transcripció."
+        }
+      ],
       "react-native-health-connect",
       [
         "expo-build-properties",
@@ -74,8 +86,9 @@
         }
       },
       "eas": {
-        "projectId": "c55fe945-8364-4d01-8af8-3d57e4097ed3"
+        "projectId": "7d0711be-9cee-4c5b-943f-34f36c36533e"
       }
-    }
+    },
+    "owner": "sssamiis-team"
   }
 }

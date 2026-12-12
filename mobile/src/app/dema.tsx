@@ -5,15 +5,24 @@
  */
 import { router } from 'expo-router';
 import { useMemo, type ReactNode } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import Svg, { Line } from 'react-native-svg';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 
 import { FatigueRing } from '@/components/fatigue-ring';
+import { RelapseAlert } from '@/components/relapse-alert';
 import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Spacing, Tints, Type, fatigueColor, fatigueLabel } from '@/constants/theme';
-import { contributionStrength, type FatigueForecast, type ForecastReason } from '@/data/factors';
-import { addDays, dayKey, startOfDay, weekdayInitial } from '@/lib/dates';
-import { CONFIDENCE_DAYS, getForecast, getUsualFatigue } from '@/lib/forecast';
+import { Colors, Fonts, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
+import {
+  contributionStrength,
+  FATIGUE_BAR_COLOR,
+  pseudoRelapseRisk,
+  type FatigueForecast,
+  type ForecastReason,
+  type TomorrowWeather,
+} from '@/data/factors';
+import { formatShortDate, weekdayInitial } from '@/lib/dates';
+import { RECOVERY_NORMAL_RUN } from '@/lib/risk-model';
+import { CONFIDENCE_DAYS, getForecast, getRelapseRecovery, getUsualFatigue, getWeek, type WeekDay } from '@/lib/forecast';
 import { formatNumber, formatSigned } from '@/lib/format';
 import { useAppData } from '@/lib/store';
 
@@ -26,15 +35,27 @@ export default function TomorrowScreen() {
     () => getForecast({ weather: weather.weather, todayKey: today, checkIns, weatherLog }),
     [weather.weather, today, checkIns, weatherLog],
   );
-  const usual = useMemo(
-    () => getUsualFatigue(checkIns, weatherLog, today),
-    [checkIns, weatherLog, today],
-  );
+  const usual = useMemo(() => getUsualFatigue(checkIns, weatherLog, today), [checkIns, weatherLog, today]);
+  const week = useMemo(() => getWeek(checkIns, weatherLog, today, forecast), [checkIns, weatherLog, today, forecast]);
+  const recovery = useMemo(() => getRelapseRecovery(checkIns, today), [checkIns, today]);
 
   return (
     <Screen title="Demà" accessory={demo ? <ExampleDataBadge /> : undefined}>
-      {forecast ? (
-        <ForecastView forecast={forecast} />
+      {recovery ? (
+        <Card style={styles.recovery}>
+          <SFIcon icon={{ ios: 'info.circle.fill', android: 'info', web: 'info' }} size={20} color={Colors.indigo} />
+          <Text style={[Type.footnote, { flex: 1 }]}>
+            El dia {formatShortDate(recovery.lastRelapse, false)} vas indicar símptomes d&apos;un possible brot. Fins al dia{' '}
+            {formatShortDate(recovery.until, false)} l&apos;app no aprèn dels teus registres, perquè la recuperació d&apos;un brot no és un
+            pseudobrot. Si abans la teva fatiga torna al nivell d&apos;abans del brot durant {RECOVERY_NORMAL_RUN} dies seguits, tornarà a
+            aprendre.
+          </Text>
+        </Card>
+      ) : null}
+      {todayCheckIn?.relapseSymptoms ? (
+        <RelapseAlert />
+      ) : forecast ? (
+        <ForecastView forecast={forecast} weather={weather.weather} />
       ) : !todayCheckIn ? (
         <Card style={styles.waiting}>
           <SFIcon icon={{ ios: 'square.and.pencil', android: 'edit_note', web: 'edit_note' }} size={34} color={Colors.blue} />
@@ -61,15 +82,15 @@ export default function TomorrowScreen() {
       {/* Week */}
       <Section title="La teva fatiga aquesta setmana">
         <Card style={{ padding: Spacing.lg }}>
-          <WeekChart tomorrow={forecast?.expected ?? null} todayFatigue={todayCheckIn?.fatigue ?? null} checkIns={checkIns} />
+          <WeekChart days={week} />
         </Card>
       </Section>
 
       {/* Usual fatigue: the starting point the factors are added to */}
       <Section
         footer={
-          usual.daysOfData >= 5
-            ? 'La mitjana dels teus últims 28 dies amb registre. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
+          !usual.fromPopulation
+            ? 'La mitjana dels teus últims 90 dies amb registre, sense l’efecte de la temperatura. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
             : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
         }>
         <Card style={styles.usualCard}>
@@ -77,7 +98,7 @@ export default function TomorrowScreen() {
             <SFIcon icon={{ ios: 'person.fill', android: 'person', web: 'person' }} size={18} color={Colors.orange} />
           </View>
           <Text style={[Type.body, { flex: 1 }]}>La teva fatiga habitual</Text>
-          <Text style={[styles.usualValue, { color: fatigueColor(usual.usual) }]}>{formatNumber(usual.usual, 1)}</Text>
+          <Text style={[styles.usualValue, { color: Colors.label }]}>{formatNumber(usual.usual, 1)}</Text>
           <Label>/10</Label>
         </Card>
       </Section>
@@ -86,23 +107,32 @@ export default function TomorrowScreen() {
   );
 }
 
+/** Where tomorrow's temperature comes from, with the attribution Open-Meteo's licence (CC BY 4.0) asks for. */
+function weatherSource(weather: TomorrowWeather | null): string {
+  const credit = 'Dades meteorològiques: Open-Meteo.com.';
+  if (!weather) return credit;
+  if (weather.isDefaultPlace) return `Temperatura de ${weather.place ?? 'Barcelona'}: no tenim permís per saber la teva ubicació. ${credit}`;
+  return `Temperatura de ${weather.place ?? 'la teva zona'}. ${credit}`;
+}
+
 /** The forecast and its reasons; only shown when the model has every input. */
-function ForecastView({ forecast }: { forecast: FatigueForecast }) {
-  const color = fatigueColor(forecast.expected);
+function ForecastView({ forecast, weather }: { forecast: FatigueForecast; weather: TomorrowWeather | null }) {
+  const { color, label } = forecast.level;
   // Every input added to the usual fatigue, most influential first ("other" = clamping to the 0–10 scale, left out).
   const reasons = forecast.reasons.filter((r) => r.id !== 'other');
   return (
     <>
       <Card style={styles.hero}>
         <Text style={[Type.subheadline, styles.heroEyebrow]}>FATIGA ESPERADA</Text>
-        <FatigueRing value={forecast.expected} />
-        <Text style={[Type.title2, { color, textAlign: 'center' }]}>Fatiga {fatigueLabel(forecast.expected)}</Text>
+        <FatigueRing value={forecast.expected} color={color} />
+        <Text style={[Type.title2, { color: inkOf(color), textAlign: 'center' }]}>{label}</Text>
+        <PseudoRelapse risk={forecast.risk} />
       </Card>
 
       {/* Two small cards side by side, under the expected fatigue */}
       <View style={styles.stats}>
         <Stat title="Interval" value={`${formatNumber(forecast.low, 1)} – ${formatNumber(forecast.high, 1)}`}>
-          <RangeBar low={forecast.low} high={forecast.high} expected={forecast.expected} />
+          <RangeBar low={forecast.low} high={forecast.high} expected={forecast.expected} color={color} />
           <Label>Hi ha un 80 % de probabilitat de quedar dins d&apos;aquest marge.</Label>
         </Stat>
         <Stat title="Confiança" value={forecast.confidence}>
@@ -111,7 +141,7 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
         </Stat>
       </View>
 
-      <Section title="Per què aquesta previsió?">
+      <Section title="Per què aquesta previsió?" footer={weatherSource(weather)}>
         <Card>
           {reasons.map((reason, i) => (
             <View key={reason.id}>
@@ -128,17 +158,18 @@ function ForecastView({ forecast }: { forecast: FatigueForecast }) {
 /**
  * One factor: its check-in icon as the bullet, its name and, small and grey, how it is today. On the right, how much it
  * weighed and its points, small. Three cases: a clear effect (same labels as Desencadenants), "Efecte no clar" (present
- * today, but the model does not yet know how it affects the person) and "Sense efecte avui" (as usual today: adds nothing).
+ * today, but the model does not yet know how it affects the person) and "Sense efecte demà" (as usual today: adds nothing).
  */
 function ReasonBullet({ reason }: { reason: ForecastReason }) {
-  const none = reason.status === 'none';
+  // A clear weight that adds 0.0 points tomorrow (a tiny input) reads as no effect, not as "Efecte no clar".
+  const none = reason.status === 'none' || (reason.status === 'effect' && reason.contribution === 0);
   const strength =
-    reason.status === 'effect'
+    none
+      ? { label: 'Sense efecte demà', color: Colors.gray }
+      : reason.status === 'effect'
       ? contributionStrength(reason.contribution)
-      : reason.status === 'unclear'
-        ? { label: 'Efecte no clar', color: Colors.gray }
-        : { label: 'Sense efecte avui', color: Colors.gray };
-  const textColor = strength.color === '#FFCC00' ? '#8A6D00' : strength.color;
+      : { label: 'Efecte no clar', color: Colors.gray };
+  const textColor = inkOf(strength.color);
   return (
     <View style={styles.bullet}>
       <View style={[styles.bulletIcon, none && { opacity: 0.45 }]}>
@@ -152,7 +183,7 @@ function ReasonBullet({ reason }: { reason: ForecastReason }) {
         {none ? (
           <Text style={[styles.strengthText, { color: Colors.secondaryLabel, paddingVertical: 2 }]}>{strength.label}</Text>
         ) : (
-          <View style={[styles.strengthTag, { backgroundColor: `${strength.color}22` }]}>
+          <View style={[styles.strengthTag, { backgroundColor: withAlpha(strength.color, 0.35) }]}>
             <Text style={[styles.strengthText, { color: textColor }]}>{strength.label}</Text>
           </View>
         )}
@@ -173,14 +204,35 @@ function Stat({ title, value, children }: { title: string; value: string; childr
   );
 }
 
+/** What tomorrow's forecast means for a pseudo-relapse (temporary worsening, under 24 h), in the hero card. */
+const PSEUDO_RELAPSE_NOTE: Record<string, string> = {
+  alt: 'Demà podria ser un dia de fatiga alta: un empitjorament temporal, de menys de 24 hores, dels símptomes que ja tens.',
+  moderat: 'Demà podries notar més fatiga del normal. Si passa, sol durar menys de 24 hores.',
+  baix: 'No s’espera que els teus símptomes empitjorin demà.',
+};
+
+function PseudoRelapse({ risk }: { risk: number }) {
+  const r = pseudoRelapseRisk(risk);
+  return (
+    <View style={styles.pseudo}>
+      <View style={styles.pseudoRow}>
+        <Text style={Type.subheadline}>Risc de pseudobrot</Text>
+        <View style={[styles.strengthTag, { backgroundColor: withAlpha(r.color, 0.35) }]}>
+          <Text style={[styles.strengthText, { color: inkOf(r.color) }]}>{r.label[0].toUpperCase() + r.label.slice(1)}</Text>
+        </View>
+      </View>
+      <Label style={{ textAlign: 'center' }}>{PSEUDO_RELAPSE_NOTE[r.label]}</Label>
+    </View>
+  );
+}
+
 /** The 80% interval on the 0–10 scale, with a mark at the expected fatigue. */
-function RangeBar({ low, high, expected }: { low: number; high: number; expected: number }) {
+function RangeBar({ low, high, expected, color }: { low: number; high: number; expected: number; color: string }) {
   const pct = (v: number) => `${Math.max(0, Math.min(10, v)) * 10}%` as const;
-  const color = fatigueColor(expected);
   return (
     <View>
       <View style={styles.rangeTrack}>
-        <View style={[styles.rangeBand, { left: pct(low), width: pct(high - low), backgroundColor: `${color}55` }]} />
+        <View style={[styles.rangeBand, { left: pct(low), width: pct(high - low), backgroundColor: withAlpha(color, 0.45) }]} />
         <View style={[styles.rangeMark, { left: pct(expected), backgroundColor: color }]} />
       </View>
       <View style={styles.rangeScale}>
@@ -222,33 +274,30 @@ function confidenceNote(days: number): string {
 /** Round blue dots: the week's mean, distinct from the coloured bars and the grey grid lines. */
 const MEAN_DOTS = { stroke: Colors.blue, strokeWidth: 2.4, strokeLinecap: 'round', strokeDasharray: '0.1 5' } as const;
 
-/** Six past days and today (check-ins; empty if not logged), tomorrow (forecast) and a dashed line at the week's mean. */
-function WeekChart({
-  tomorrow,
-  todayFatigue,
-  checkIns,
-}: {
-  /** Tomorrow's expected fatigue, or null when there is no forecast yet (the bar is left empty). */
-  tomorrow: number | null;
-  todayFatigue: number | null;
-  checkIns: Record<string, { fatigue: number }>;
-}) {
-  const days = useMemo(() => {
-    const today = startOfDay(new Date());
-    const past = [6, 5, 4, 3, 2, 1].map((ago) => {
-      const date = addDays(today, -ago);
-      return { date, value: checkIns[dayKey(date)]?.fatigue ?? null, kind: 'past' as const };
-    });
-    return [
-      ...past,
-      { date: today, value: todayFatigue, kind: 'today' as const },
-      { date: addDays(today, 1), value: tomorrow, kind: 'tomorrow' as const },
-    ];
-  }, [tomorrow, todayFatigue, checkIns]);
+/** A bar filled with diagonal stripes: a forecast, not a logged value. */
+function HatchedBar({ color, style }: { color: string; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[style, { overflow: 'hidden', backgroundColor: withAlpha(color, 0.18), borderWidth: 1.5, borderColor: color }]}>
+      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <Pattern id="tomorrow-hatch" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+            <Line x1={0} y1={0} x2={0} y2={6} stroke={color} strokeWidth={2.5} />
+          </Pattern>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#tomorrow-hatch)" />
+      </Svg>
+    </View>
+  );
+}
 
-  // Weekly mean: the days of this week the person logged (the last 7 days, today included; not tomorrow's forecast).
+/**
+ * The last six days, today and tomorrow: grey bars, red on high-fatigue days (the same rule and colours as Historial),
+ * tomorrow's forecast striped, and a dotted line at the mean of the logged days.
+ */
+function WeekChart({ days }: { days: WeekDay[] }) {
   const logged = days.filter((d) => d.kind !== 'tomorrow' && d.value !== null).map((d) => d.value as number);
   const mean = logged.length ? logged.reduce((a, b) => a + b, 0) / logged.length : null;
+  const hasForecast = days.some((d) => d.kind === 'tomorrow' && d.value !== null);
 
   const H = 120;
   const meanY = mean === null ? 0 : H - (mean / 10) * H;
@@ -260,19 +309,16 @@ function WeekChart({
         ))}
         {days.map((d) => {
           const v = d.value;
-          const color = v === null ? Colors.fill : fatigueColor(v);
+          const color = d.high ? Colors.red : FATIGUE_BAR_COLOR;
+          const height = v === null ? 0 : Math.max(4, (v / 10) * H);
           return (
             <View key={d.date.toISOString()} style={styles.chartCol}>
               {v === null ? (
                 <View style={[styles.chartBar, styles.emptyBar, { height: 16 }]} />
+              ) : d.kind === 'tomorrow' ? (
+                <HatchedBar color={color} style={[styles.chartBar, { height }]} />
               ) : (
-                <View
-                  style={[
-                    styles.chartBar,
-                    { height: Math.max(4, (v / 10) * H), backgroundColor: color },
-                    d.kind === 'tomorrow' && { opacity: 0.45 },
-                  ]}
-                />
+                <View style={[styles.chartBar, { height, backgroundColor: color }]} />
               )}
             </View>
           );
@@ -291,6 +337,16 @@ function WeekChart({
         ))}
       </View>
       <View style={styles.legend}>
+        <View style={styles.legendRow}>
+          <LegendSwatch color={FATIGUE_BAR_COLOR} label="Fatiga" />
+          <LegendSwatch color={Colors.red} label="Fatiga alta" />
+          {hasForecast ? (
+            <View style={styles.legendItem}>
+              <HatchedBar color={FATIGUE_BAR_COLOR} style={styles.legendHatch} />
+              <Label>Previsió</Label>
+            </View>
+          ) : null}
+        </View>
         {mean !== null ? (
           <View style={styles.legendItem}>
             <Svg width={22} height={6}>
@@ -304,7 +360,19 @@ function WeekChart({
   );
 }
 
+function LegendSwatch({ color, label }: { color: string; label: string }) {
+  return (
+    <View style={styles.legendItem}>
+      <View style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: color }} />
+      <Label>{label}</Label>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  recovery: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.md, marginBottom: Spacing.lg },
+  pseudo: { alignSelf: 'stretch', alignItems: 'center', gap: 6, marginTop: Spacing.sm, paddingTop: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: Colors.separator },
+  pseudoRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   waiting: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xxl - 4 },
   waitingText: { textAlign: 'center', color: Colors.secondaryLabel },
   waitingButton: { alignSelf: 'stretch', marginTop: Spacing.sm },
@@ -345,7 +413,9 @@ const styles = StyleSheet.create({
   usualIcon: { width: 30, height: 30, borderRadius: 7, alignItems: 'center', justifyContent: 'center' },
   usualValue: { fontFamily: Fonts.rounded, fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   legend: { marginTop: Spacing.sm, gap: 4 },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendHatch: { width: 14, height: 10, borderRadius: 3 },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: Spacing.sm },
   gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   chartCol: { flex: 1, height: '100%', justifyContent: 'flex-end', alignItems: 'center' },

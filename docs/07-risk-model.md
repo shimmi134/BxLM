@@ -21,6 +21,18 @@ Why this definition:
 - ⚠️ The 1.5-point margin is a team design choice, not a validated clinical threshold (we found no MCID for a daily fatigue VAS). It is a single constant
   (`BAD_DAY_DELTA` in `risk_model.py`) and worth asking the mentors about.
 - **Red flags** (new symptoms, symptoms lasting > 24 h, or fever) skip the model and show a "contact your MS team" message (`red_flag_check`).
+  **In the app** the daily check-in asks it as one yes/no ("new symptoms, or worse and lasting more than 24 h?"). A "yes" day gets no forecast
+  and is **left out of learning** (both pairs that touch it), of the usual fatigue and of the sleep/stress/activity baselines (`relapse` in
+  `risk-model.ts`): a relapse is not predictable, so it must not teach the model what a pseudo-relapse looks like. It is never counted as a
+  high-fatigue day. The **30 days after the last "yes"** are left out the same way (`RELAPSE_RECOVERY_DAYS`, `markRelapseRecovery`): in the
+  McDonald criteria (2010 revision, Polman et al., *Ann Neurol* 2011) and in trial relapse definitions, symptoms starting within 30 days of a
+  relapse's onset belong to the same relapse. ⚠️ Counting from the last "yes" instead of the onset, to cover recovery, is our choice.
+  Recovery **ends earlier** when fatigue is back near its pre-relapse level: from the first of 3 logged days in a row at or below the plain
+  mean fatigue of the (up to 90) logged days before the relapse began + 0.5 points, the days count again (`RECOVERY_NORMAL_RUN`,
+  `RECOVERY_NORMAL_MARGIN`; ⚠️ team choice: one good day is not enough, 0.5 is Demà's "com sempre" band). With fewer than 5 days before the
+  relapse, recovery lasts the whole 30 days. Demà shows until when the app is not learning. The smoke test checks that the learnt weights equal those of a history without those days. The Python reference has no such flag; the parity fixtures have none, so they still match.
+- **Pseudo-relapse risk shown on Demà:** the probability of a high-fatigue day, in words: baix (< 20%), moderat (20–50%), alt (≥ 50%, i.e. the
+  expected fatigue reaches the high-fatigue rule). ⚠️ The 20% / 50% cut-offs are a team design choice.
 
 ## 2. The model: the team's weighted sum, made Bayesian
 
@@ -116,12 +128,12 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
 ## 5c. In the Expo app
 - **[`mobile/src/lib/risk-model.ts`](../mobile/src/lib/risk-model.ts)**: the model in plain TypeScript (no React Native imports). It holds `createPersonalState`,
   `update` (exact Bayesian update), `predict`, `buildFeatures`, `learnFromHistory` and `weightTable`.
-- **[`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts)**: `getForecast()` for the Demà screen and `getTriggersReport()` for Desencadenants and the PDF. They return
+- **[`mobile/src/lib/forecast.ts`](../mobile/src/lib/forecast.ts)**: `getForecast()` for the Demà screen and `getTriggersReport()` for Historial (`desencadenants.tsx`) and the PDF. They return
   the same types the prototype's placeholders returned (`mobile/src/data/factors.ts`). All explanation text is in Catalan.
 - **Learning without extra state:** the personal model is rebuilt from the stored check-ins and the daily temperatures each time
   (`learnFromHistory`: every pair of consecutive check-ins is one learning day). The Demà screen saves today's and tomorrow's max/min temperature
   (`weatherLog` in `store.tsx`) so the model can learn from them the next day.
-- **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 28 days. ⚠️ The ETH weights
+- **Inputs from the check-in sliders (0–10):** sleep *quality*, stress and activity, each as a z-score against the person's own last 90 days (the same window as the usual fatigue, §5e). ⚠️ The ETH weights
   for sleep and stress were learnt from sleep *hours* and HRV. Applying them to slider answers assumes one personal SD has the same effect. Both start near 0 anyway.
 - **Inputs from the watch (Android, Health Connect, 2026-12-12):** the watch **suggests the sleep and activity answers** of the check-in
   (our sleep score ÷ 10; exertion in moderate-equivalent minutes on a log scale), and the model learns from the saved 0–10 answers, so it
@@ -131,7 +143,7 @@ Trained on fatigue at D+2 with the same features, every variant scored around ch
   the ETH training data; the app's activity answer is now hard exertion only (vigorous + 3 × very hard minutes; walking counts 0),
   which assumes the same "one personal SD" effect. The population activity weight starts at 0 anyway. Check: `mobile/scripts/health-smoke.ts`.
 - **Population weights in the app:** `mobile/src/data/weights-population.json`, written by `model/train_population.py` together with `model/weights_population.json`.
-- **Demo mode:** with fewer than 14 learning days, Desencadenants offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
+- **Demo mode:** with fewer than 14 learning days, Historial offers a **simulated patient** (`mobile/src/data/demo-patient.ts`). It has 120 invented days, is heat-
   and sleep-sensitive by construction, and has invented temperatures. Screens show "Dades d'exemple" while it is on, and the person's own entries are kept and win.
 - **Check it matches Python:** `python model/ts/make_parity_fixture.py`, then `npx tsx model/ts/parityCheck.ts` from the repo root.
 
@@ -150,6 +162,20 @@ using only the days before it. ⚠️ These are simulations: they show that the 
 
 Sleep, stress and persistence are recovered in both versions. Rebuilding the model from one year of check-ins takes about 40 ms in Node. The covariance stays
 symmetric and positive after 4 years of data, and extreme inputs (fatigue 10, 45 °C) give finite results.
+
+## 5e. Window for sleep, stress and activity: 28 vs 90 days (2026-12-12)
+The check-in inputs are z-scores against the person's own recent days. 28 and 90 days were compared on simulated 2-year patients (12 per
+scenario; persistence 0.3, heat +0.25/°C, sleep −0.5 and stress +0.3 per personal SD, noise SD 0.8, 8% of days unlogged, seasonal
+temperatures), walk-forward from day 60, everything else as in the app. ⚠️ Simulations, not real patients.
+
+| Scenario | RMSE 28 d | RMSE 90 d | Sleep weight 28 d / 90 d (true −0.5) |
+|---|---|---|---|
+| Stable sleep | 0.887 | **0.881** (lower in 12/12) | −0.42 / **−0.44** |
+| Worse sleep every summer (real effect) | 0.931 | **0.917** (12/12) | −0.43 / **−0.46** |
+| From year 2 the person rates sleep 2 points higher (no real change) | 0.919 | 0.919 (5/12) | −0.40 / **−0.41** |
+
+A longer window gives a steadier mean and SD and does not "normalise" a bad stretch. The case where a short window should help (the person
+changes how they use the slider) ended in a tie. So the app now uses **90 days for both** the usual fatigue and the check-in z-scores.
 
 ## 6. How to run it
 

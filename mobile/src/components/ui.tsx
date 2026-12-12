@@ -24,7 +24,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { Icon } from '@/data/factors';
-import { BottomTabInset, Colors, MaxContentWidth, Radius, Spacing, Tints, Type } from '@/constants/theme';
+import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
 
 /* ------------------------------ Screen ------------------------------ */
 
@@ -152,8 +152,8 @@ export function SFIcon({
 /** Settings-style rounded square with a white glyph. */
 export function IconTile({ icon, color, size = 29 }: { icon: Icon; color: string; size?: number }) {
   return (
-    <View style={[styles.iconTile, { backgroundColor: color, width: size, height: size, borderRadius: size * 0.24 }]}>
-      <SFIcon icon={icon} size={size * 0.6} color="#FFFFFF" weight="semibold" />
+    <View style={[styles.iconTile, { backgroundColor: withAlpha(color, 0.55), width: size, height: size, borderRadius: size * 0.24 }]}>
+      <SFIcon icon={icon} size={size * 0.6} color={inkOf(color)} weight="semibold" />
     </View>
   );
 }
@@ -185,7 +185,7 @@ export function Row({
     <View style={[styles.row, pressed && styles.rowPressed]}>
       {icon ? <IconTile icon={icon} color={iconColor ?? Colors.blue} /> : null}
       <View style={styles.rowText}>
-        <Text style={[Type.body, destructive && { color: Colors.red }]} numberOfLines={2}>
+        <Text style={[Type.body, destructive && { color: Ink.red }]} numberOfLines={2}>
           {title}
         </Text>
         {subtitle ? (
@@ -232,10 +232,10 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const palette = {
-    filled: { bg: Colors.blue, fg: '#FFFFFF' },
-    tinted: { bg: Tints.blue, fg: Colors.blue },
-    plain: { bg: 'transparent', fg: Colors.blue },
-    destructive: { bg: Tints.red, fg: Colors.red },
+    filled: { bg: Colors.blue, fg: Ink.blue },
+    tinted: { bg: Tints.blue, fg: Ink.blue },
+    plain: { bg: 'transparent', fg: Ink.blue },
+    destructive: { bg: Tints.red, fg: Ink.red },
   }[variant];
   return (
     <Pressable
@@ -270,15 +270,15 @@ export function Button({
 
 export function Badge({ label, color = Colors.orange, tint }: { label: string; color?: string; tint?: string }) {
   return (
-    <View style={[styles.badge, { backgroundColor: tint ?? `${color}22` }]}>
-      <Text style={[Type.caption1, { color, fontWeight: '600' }]}>{label}</Text>
+    <View style={[styles.badge, { backgroundColor: tint ?? withAlpha(color, 0.35) }]}>
+      <Text style={[Type.caption1, { color: inkOf(color), fontWeight: '600' }]}>{label}</Text>
     </View>
   );
 }
 
 /** Marks screens that show the simulated demo patient. */
 export function ExampleDataBadge() {
-  return <Badge label="Dades d'exemple" color="#B25000" tint={Tints.yellow} />;
+  return <Badge label="Dades d'exemple" color={Ink.orange} tint={Tints.yellow} />;
 }
 
 /* ----------------------------- Text helpers ----------------------------- */

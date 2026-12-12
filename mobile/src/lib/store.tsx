@@ -1,7 +1,8 @@
 /**
  * App state kept on the device only (AsyncStorage): daily check-ins, the daily temperatures the model learns from,
- * the daily summaries read from Health Connect (Android, if turned on), the reminder settings, the hidden-cost log, and
- * whether the simulated demo patient is shown. Nothing is sent to any server in this prototype.
+ * the daily summaries read from Health Connect (Android, if turned on), the reminder settings, the hidden-cost log, whether
+ * the simulated demo patient is shown, and the person's consent. Nothing is sent to any server in this prototype except the
+ * coarse location for the weather, and only after consent.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -16,6 +17,18 @@ import { useReminder, type ReminderState } from '@/lib/reminders';
 import type { DayWeather } from '@/lib/risk-model';
 import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
+/**
+ * Consent given on first launch (screen "Privacitat"). Personal use is required for the app to work; each other use is a
+ * separate, revocable choice (GDPR Art. 9, docs/05-modelling-and-design.md §5). In this prototype nothing is shared yet.
+ */
+export type Consent = {
+  /** ISO timestamp of the last time the person saved their choices. */
+  acceptedAt: string;
+  clinicalTeam: boolean;
+  research: boolean;
+  costStats: boolean;
+};
+
 export type CheckIn = {
   /** Local day, `YYYY-MM-DD`. One check-in per day. */
   date: string;
@@ -23,6 +36,14 @@ export type CheckIn = {
   stress: number;
   sleep: number;
   activity: number;
+  /** How the answers were given (optional, so older saved check-ins stay valid). */
+  source?: 'tap' | 'voice' | 'watch';
+  /**
+   * The person answered yes to "new symptoms, or symptoms that got worse and last more than 24 hours": a possible relapse.
+   * Relapses can't be predicted (scope rule), so that day gets no forecast and the model does not learn from it.
+   * Missing in check-ins saved before this question existed (= no).
+   */
+  relapseSymptoms?: boolean;
   /** ISO timestamp. */
   submittedAt: string;
   /**
@@ -36,6 +57,7 @@ const CHECKINS_KEY = 'bxlm.checkins.v1';
 const COST_KEY = 'bxlm.cost.v1';
 const WEATHER_KEY = 'bxlm.weather.v1';
 const DEMO_KEY = 'bxlm.demo.v1';
+const CONSENT_KEY = 'bxlm.consent.v1';
 
 type AppData = {
   ready: boolean;
@@ -61,6 +83,9 @@ type AppData = {
   resetTodayCheckIn: () => Promise<void>;
   cost: CostData;
   updateCost: (updater: (prev: CostData) => CostData) => void;
+  /** Null until the person accepts on first launch; nothing (not even the weather request) happens before. */
+  consent: Consent | null;
+  saveConsent: (consent: Consent) => void;
 };
 
 const AppDataContext = createContext<AppData | null>(null);
@@ -73,22 +98,25 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [cost, setCost] = useState<CostData>(EMPTY_COST_DATA);
   const [ownWeather, setOwnWeather] = useState<Record<string, DayWeather>>({});
   const [demo, setDemoState] = useState(false);
+  const [consent, setConsent] = useState<Consent | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [rawCheckIns, rawCost, rawWeather, rawDemo] = await Promise.all([
+        const [rawCheckIns, rawCost, rawWeather, rawDemo, rawConsent] = await Promise.all([
           AsyncStorage.getItem(CHECKINS_KEY),
           AsyncStorage.getItem(COST_KEY),
           AsyncStorage.getItem(WEATHER_KEY),
           AsyncStorage.getItem(DEMO_KEY),
+          AsyncStorage.getItem(CONSENT_KEY),
         ]);
         if (cancelled) return;
         if (rawCheckIns) setCheckIns(JSON.parse(rawCheckIns));
         if (rawCost) setCost({ ...EMPTY_COST_DATA, ...JSON.parse(rawCost) });
         if (rawWeather) setOwnWeather((prev) => ({ ...JSON.parse(rawWeather), ...prev }));
         setDemoState(rawDemo === '1');
+        if (rawConsent) setConsent(JSON.parse(rawConsent));
       } catch (error) {
         console.warn('Could not read saved data', error);
       } finally {
@@ -155,7 +183,13 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   // Fetched when the app opens, whatever screen is shown: the last 14 days, today and tomorrow are saved for the model,
   // so it learns from every day and not only from the days "Demà" was opened.
-  const weather = useTomorrowWeather(today, recordWeather);
+  // Location is only asked for once the person has accepted.
+  const weather = useTomorrowWeather(today, recordWeather, consent !== null);
+
+  const saveConsent = useCallback<AppData['saveConsent']>((next) => {
+    setConsent(next);
+    AsyncStorage.setItem(CONSENT_KEY, JSON.stringify(next)).catch((error) => console.warn('Could not save consent', error));
+  }, []);
 
   const setDemo = useCallback<AppData['setDemo']>((on) => {
     setDemoState(on);
@@ -196,8 +230,28 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setDemo,
       cost,
       updateCost,
+      consent,
+      saveConsent,
     }),
-    [ready, today, effectiveCheckIns, checkIns, submitCheckIn, resetTodayCheckIn, weatherLog, weather, recordWeather, health, reminder, demo, setDemo, cost, updateCost],
+    [
+      ready,
+      today,
+      effectiveCheckIns,
+      checkIns,
+      submitCheckIn,
+      resetTodayCheckIn,
+      weatherLog,
+      weather,
+      recordWeather,
+      health,
+      reminder,
+      demo,
+      setDemo,
+      cost,
+      updateCost,
+      consent,
+      saveConsent,
+    ],
   );
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>;
