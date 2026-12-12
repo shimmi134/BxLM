@@ -64,6 +64,12 @@
           "speechRecognitionPermission": "Convertim les teves respostes parlades en números del 0 al 10. No desem cap gravació ni cap transcripció."
         }
       ],
+      [
+        "react-native-vosk",
+        {
+          "models": ["assets/model-ca"]
+        }
+      ],
       "react-native-health-connect",
       [
         "expo-build-properties",

@@ -14,7 +14,7 @@ No audio or transcript is stored (`docs/09` §8).
 **Phase 1 is built on branch `feat/voice-checkin` (2026-12-12):** `mobile/src/lib/voice/*` and `mobile/src/components/voice-check-in.tsx`.
 Run `npm run test:voice` after changing the parser. Usage and platform notes are in `mobile/README.md` → "Voice check-in".
 
-**Integration plan for the Expo app: `docs/09` §9.**
+**Integration plan for the Expo app: `docs/09` §9. Plan for "Mode veu" (whole app by voice, wake phrase, per-tab options): `docs/09` §10.**
 - Libraries: `expo-speech` (TTS, works in Expo Go) and `expo-speech-recognition` 58.x (STT; iOS, Android and web; **needs a dev build** on phones).
 - New `src/lib/voice/{parse,speech,dialogue}.ts` and `src/components/voice-check-in.tsx`. The guided dialogue **fills the existing sliders**,
   then reads back, and submits through the same `submitCheckIn()`.

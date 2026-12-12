@@ -366,7 +366,7 @@ function PrivacyNote() {
 }
 
 const styles = StyleSheet.create({
-  empty: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md, marginBottom: Spacing.xl },
+  empty: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md },
   emptyText: { textAlign: 'center', color: Colors.secondaryLabel },
   exampleBanner: {
     flexDirection: 'row',
@@ -376,9 +376,8 @@ const styles = StyleSheet.create({
     borderRadius: Radius.card,
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
-    marginBottom: Spacing.lg,
   },
-  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.xs, marginBottom: Spacing.xxl - 4 },
+  hero: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.xs },
   heroSeparator: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator, marginVertical: Spacing.md },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, alignSelf: 'stretch', paddingVertical: 2 },
   heroEyebrow: { color: Colors.label, fontWeight: '700', letterSpacing: 0.3, textAlign: 'center' },

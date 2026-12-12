@@ -96,6 +96,25 @@ export function parseYesNo(text: string): YesNo | null {
   return null;
 }
 
+/** Answer to "Fatiga, 7. És correcte?": keep it, or change it (to `value` if the person already said the new number). */
+export type ScoreCheck = { keep: true } | { keep: false; value: number | null };
+
+/**
+ * Reads the answer to a one-item check. "sí" keeps the value; "no" changes it; "no, un 5" or just "un 5" changes it
+ * to 5 in one go. Null if neither (the app asks again).
+ */
+export function parseScoreCheck(text: string): ScoreCheck | null {
+  const yesNo = parseYesNo(text);
+  if (yesNo === 'yes') return { keep: true };
+  const rest = normalize(text)
+    .split(' ')
+    .filter((t) => t && !YES_WORDS.has(t) && !NO_WORDS.has(t))
+    .join(' ');
+  const value = rest ? parseScore(rest) : null;
+  if (yesNo === 'no' || value !== null) return { keep: false, value };
+  return null;
+}
+
 /** Tries each alternative transcript (best first) and returns the first that parses. */
 export function firstParsed<T>(alternatives: string[], parse: (text: string) => T | null): T | null {
   for (const alt of alternatives) {
