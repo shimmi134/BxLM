@@ -40,7 +40,8 @@ export function Screen({
   title,
   subtitle,
   accessory,
-  leading = <SettingsButton />,
+  leading,
+  trailing = <SettingsButton />,
   children,
 }: {
   /** Small uppercase line above the title, e.g. the date. */
@@ -49,8 +50,10 @@ export function Screen({
   subtitle?: string;
   /** Element shown at the right of the title (e.g. a badge). */
   accessory?: ReactNode;
-  /** Button at the top left, above the title: the settings gear unless another one (e.g. `BackButton`) is given. */
+  /** Button at the top left, above the title (e.g. `BackButton`). */
   leading?: ReactNode;
+  /** Button at the top right, above the title: the settings gear unless something else (or null) is given. */
+  trailing?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -68,7 +71,10 @@ export function Screen({
       <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
       <View style={styles.inner}>
         <View style={styles.header}>
-          <View style={styles.leading}>{leading}</View>
+          <View style={styles.topBar}>
+            <View>{leading}</View>
+            <View>{trailing}</View>
+          </View>
           {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
           <View style={styles.titleRow}>
             <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
@@ -84,7 +90,7 @@ export function Screen({
   );
 }
 
-/** Gear at the top left of each tab: opens Configuració. */
+/** Gear at the top right of each tab, in a floating bubble like the tab bar: opens Configuració. */
 export function SettingsButton() {
   return (
     <Pressable
@@ -92,22 +98,22 @@ export function SettingsButton() {
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel="Configuració"
-      style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.5 }]}>
-      <SFIcon icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }} size={24} color={Ink.blue} />
+      style={({ pressed }) => [styles.bubble, styles.bubbleRound, pressed && { opacity: 0.6 }]}>
+      <SFIcon icon={{ ios: 'gearshape', android: 'settings', web: 'settings' }} size={22} color={Colors.label} />
     </Pressable>
   );
 }
 
-/** "‹ Enrere" at the top left of a screen opened on top of the tabs (the phone's back button does the same). */
+/** "‹ Enrere" at the top left of a screen opened on top of the tabs, in the same bubble (the phone's back button does the same). */
 export function BackButton() {
   return (
     <Pressable
       onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
       hitSlop={10}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.topButton, pressed && { opacity: 0.5 }]}>
-      <SFIcon icon={{ ios: 'chevron.backward', android: 'arrow_back', web: 'arrow_back' }} size={20} color={Ink.blue} />
-      <Text style={[Type.body, { color: Ink.blue }]}>Enrere</Text>
+      style={({ pressed }) => [styles.bubble, styles.bubblePill, pressed && { opacity: 0.6 }]}>
+      <SFIcon icon={{ ios: 'chevron.backward', android: 'arrow_back', web: 'arrow_back' }} size={18} color={Colors.label} />
+      <Text style={[Type.body, { color: Colors.label }]}>Enrere</Text>
     </Pressable>
   );
 }
@@ -388,8 +394,27 @@ const styles = StyleSheet.create({
   // Every box on a screen is a direct child here, so they are all the same distance apart.
   inner: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.lg },
   header: { marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
-  leading: { flexDirection: 'row', marginBottom: Spacing.xs, minHeight: 28 },
-  topButton: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', cursor: 'pointer' },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: Spacing.xs },
+  // Same look as the floating tab bar (app-tabs.tsx): white, translucent with a blur on web, hairline border, soft shadow.
+  bubble: {
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 22,
+    backgroundColor: Platform.OS === 'web' ? 'rgba(255, 255, 255, 0.82)' : 'rgba(255, 255, 255, 0.97)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(0, 0, 0, 0.12)',
+    shadowColor: '#000',
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 6,
+    cursor: 'pointer',
+    ...(Platform.OS === 'web' ? { backdropFilter: 'saturate(180%) blur(20px)' } : null),
+  },
+  bubbleRound: { width: 44 },
+  bubblePill: { gap: 4, paddingLeft: 12, paddingRight: 16 },
   eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   title: { flexShrink: 1 },

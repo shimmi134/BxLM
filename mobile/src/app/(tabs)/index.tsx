@@ -3,7 +3,7 @@
  * day. A "yes" means a possible relapse: no forecast for tomorrow, the model does not learn from it, and the person is sent
  * to the clinical team (scope rule of the challenge). On Android, the "Dades del rellotge" card connects Health Connect: the
  * watch then suggests the sleep answer (our sleep score) and the activity answer (exertion from heart rate or workouts); the
- * person can change them. The daily reminder is set in Configuració (gear at the top left).
+ * person can change them. The daily reminder is set in Configuració (gear at the top right).
  */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
