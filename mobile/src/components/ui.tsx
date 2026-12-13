@@ -52,41 +52,61 @@ export function Screen({
   accessory?: ReactNode;
   /** Button at the top left, above the title (e.g. `BackButton`). */
   leading?: ReactNode;
-  /** Button at the top right, above the title: the settings gear unless something else (or null) is given. */
+  /**
+   * Button at the top right, level with the title and fixed while the screen scrolls (like the tab bar): the settings
+   * gear unless something else (or null) is given.
+   */
   trailing?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const [scrollLocked, setScrollLocked] = useState(false);
+  // Middle of the title row, from the top of the header: the fixed button is centred on it.
+  const [titleMid, setTitleMid] = useState<number | null>(null);
+  const contentTop = insets.top + Spacing.xxl + Spacing.md;
   return (
-    <ScrollView
-      scrollEnabled={!scrollLocked}
-      showsVerticalScrollIndicator={false}
-      style={styles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.screenContent,
-        { paddingTop: insets.top + Spacing.xxl + Spacing.md, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
-      ]}>
-      <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
-      <View style={styles.inner}>
-        <View style={styles.header}>
-          <View style={styles.topBar}>
-            <View>{leading}</View>
-            <View>{trailing}</View>
+    <View style={styles.screen}>
+      <ScrollView
+        scrollEnabled={!scrollLocked}
+        showsVerticalScrollIndicator={false}
+        style={styles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          styles.screenContent,
+          { paddingTop: contentTop, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
+        ]}>
+        <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
+        <View style={styles.inner}>
+          <View style={styles.header}>
+            {leading ? <View style={styles.topBar}>{leading}</View> : null}
+            {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
+            <View
+              style={[styles.titleRow, trailing ? styles.titleRowWithButton : null]}
+              onLayout={(e) => setTitleMid(e.nativeEvent.layout.y + e.nativeEvent.layout.height / 2)}>
+              <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
+                {title}
+              </Text>
+              {accessory}
+            </View>
+            {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
           </View>
-          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
-          <View style={styles.titleRow}>
-            <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
-              {title}
-            </Text>
-            {accessory}
-          </View>
-          {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
+          <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
         </View>
-        <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
-      </View>
-    </ScrollView>
+      </ScrollView>
+      {trailing ? (
+        <View
+          pointerEvents="box-none"
+          style={[
+            styles.fixedBar,
+            // Hidden until the title is laid out, so it never jumps into place.
+            { top: contentTop + (titleMid ?? 0) - BUBBLE_SIZE / 2, opacity: titleMid === null ? 0 : 1 },
+          ]}>
+          <View pointerEvents="box-none" style={styles.fixedBarInner}>
+            {trailing}
+          </View>
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -387,6 +407,9 @@ export function Bar({
   );
 }
 
+/** Height of the floating buttons (gear, back): the same as the tab bar's bubble. */
+const BUBBLE_SIZE = 44;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   screenContent: { paddingHorizontal: Spacing.lg, alignItems: 'center' },
@@ -395,9 +418,12 @@ const styles = StyleSheet.create({
   inner: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.lg },
   header: { marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
   topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: Spacing.xs },
+  // The fixed top-right button: same width and side margins as the content, so it lines up with the title row.
+  fixedBar: { position: 'absolute', left: 0, right: 0, paddingHorizontal: Spacing.lg, alignItems: 'center' },
+  fixedBarInner: { width: '100%', maxWidth: MaxContentWidth, paddingHorizontal: Spacing.xs, alignItems: 'flex-end' },
   // Same look as the floating tab bar (app-tabs.tsx): white, translucent with a blur on web, hairline border, soft shadow.
   bubble: {
-    height: 44,
+    height: BUBBLE_SIZE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -413,10 +439,12 @@ const styles = StyleSheet.create({
     cursor: 'pointer',
     ...(Platform.OS === 'web' ? { backdropFilter: 'saturate(180%) blur(20px)' } : null),
   },
-  bubbleRound: { width: 44 },
+  bubbleRound: { width: BUBBLE_SIZE },
   bubblePill: { gap: 4, paddingLeft: 12, paddingRight: 16 },
   eyebrow: { ...Type.footnote, ...weight('600'), color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  // Room for the fixed button at the right, so a long title or the accessory never sits under it.
+  titleRowWithButton: { minHeight: BUBBLE_SIZE, paddingRight: BUBBLE_SIZE + Spacing.sm },
   title: { flexShrink: 1 },
   subtitle: { color: Colors.secondaryLabel, marginTop: 2 },
   section: {},
