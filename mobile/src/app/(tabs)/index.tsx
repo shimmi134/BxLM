@@ -166,13 +166,7 @@ function CheckInForm() {
         onSubmit={(answers, relapseSymptoms) => save(answers, relapseSymptoms, 'voice')}
       />
 
-      <Section
-        title="Com et trobes avui?"
-        footer={
-          suggestion.sleep || suggestion.activity
-            ? 'El rellotge ha omplert el que ha pogut mesurar: revisa-ho i mou les barres que calgui. Només pots enviar un registre al dia.'
-            : 'Mou cada barra de 0 a 10. Només pots enviar un registre al dia.'
-        }>
+      <Section title="Com et trobes avui?">
         <Card>
           {QUESTIONS.map((q, i) => (
             <View key={q.field}>
@@ -195,7 +189,7 @@ function CheckInForm() {
 
       <Section
         title="Símptomes de brot"
-        footer="Un brot no es pot predir: si respons que sí, demà no farem la previsió i et recomanarem parlar amb el teu equip clínic.">
+        info="Un brot no es pot predir: si respons que sí, demà no farem la previsió i et recomanarem parlar amb el teu equip clínic.">
         <Card style={styles.relapseCard}>
           <View style={styles.relapseHeader}>
             <IconTile icon={RELAPSE_ICON} color={Colors.red} />

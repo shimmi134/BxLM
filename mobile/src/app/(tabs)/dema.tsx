@@ -10,7 +10,7 @@ import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 
 import { FatigueRing } from '@/components/fatigue-ring';
 import { RelapseAlert } from '@/components/relapse-alert';
-import { Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, ExampleDataBadge, InfoButton, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Ink, Spacing, Tints, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 import {
   contributionStrength,
@@ -87,12 +87,7 @@ export default function TomorrowScreen() {
       </Section>
 
       {/* Usual fatigue: the starting point the factors are added to */}
-      <Section
-        footer={
-          !usual.fromPopulation
-            ? 'La mitjana dels teus últims 90 dies amb registre, sense l’efecte de la temperatura. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
-            : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
-        }>
+      <Section>
         <Card style={styles.usualCard}>
           <View style={[styles.usualIcon, { backgroundColor: Tints.blue }]}>
             <SFIcon icon={{ ios: 'person.fill', android: 'person', web: 'person' }} size={18} color={Ink.blue} />
@@ -100,6 +95,14 @@ export default function TomorrowScreen() {
           <Text style={[Type.body, { flex: 1 }]}>La teva fatiga habitual</Text>
           <Text style={[styles.usualValue, { color: Colors.label }]}>{formatNumber(usual.usual, 1)}</Text>
           <Label>/10</Label>
+          <InfoButton
+            title="La teva fatiga habitual"
+            text={
+              !usual.fromPopulation
+                ? 'La mitjana dels teus últims 90 dies amb registre, sense l’efecte de la temperatura. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
+                : 'Encara tens pocs registres: fem servir la mitjana de persones amb EM. La previsió parteix d’aquest valor i hi suma el pes de cada factor.'
+            }
+          />
         </Card>
       </Section>
 

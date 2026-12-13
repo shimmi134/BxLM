@@ -115,7 +115,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Toca un factor per veure com ha canviat. Els consells són orientatius.">
+        info="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Toca un factor per veure com ha canviat. Els consells són orientatius.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -133,7 +133,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Dies de fatiga alta"
-        footer={`Aquí tens els dies en què vas estar més cansat/da: ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts per sobre del que és normal per a tu. En vermell, el que aquell dia (o el dia abans) et podria haver afectat. Un dia de fatiga alta no vol dir que tinguis un brot, però si tens símptomes nous o que et duren més de 24 hores, parla amb el teu equip clínic.`}>
+        info={`Aquí tens els dies en què vas estar més cansat/da: ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts per sobre del que és normal per a tu. En vermell, el que aquell dia (o el dia abans) et podria haver afectat. Un dia de fatiga alta no vol dir que tinguis un brot, però si tens símptomes nous o que et duren més de 24 hores, parla amb el teu equip clínic.`}>
         <Card>
           {report.episodes.map((e, i) => (
             <View key={e.date.toISOString()}>
@@ -157,7 +157,7 @@ export default function TriggersScreen() {
       {report.relapseDays.length ? (
         <Section
           title="Possibles brots"
-          footer={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
+          info={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
           <Card>
             {report.relapseDays.map((d, i) => (
               <View key={d.toISOString()}>

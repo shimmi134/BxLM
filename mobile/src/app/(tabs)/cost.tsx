@@ -8,7 +8,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { DateField } from '@/components/date-field';
 import { ExpenseSheet } from '@/components/expense-sheet';
-import { Button, Card, IconTile, Label, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, IconTile, InfoButton, Label, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Fonts, Ink, Radius, Spacing, Tints, Type, weight } from '@/constants/theme';
 import {
   CATEGORY_INFO,
@@ -40,6 +40,9 @@ export default function CostScreen() {
     return (
       <Screen {...header}>
         <Card style={styles.empty}>
+          <View style={styles.emptyInfo}>
+            <InfoButton title="Les teves dades" text={PRIVACY_TEXT} />
+          </View>
           <IconTile icon={{ ios: 'eurosign', android: 'euro', web: 'euro' }} color={Colors.teal} size={56} />
           <Text style={[Type.title3, { textAlign: 'center' }]}>Aquest cost no surt en cap estadística</Text>
           <Text style={[Type.subheadline, styles.emptyText]}>
@@ -53,7 +56,6 @@ export default function CostScreen() {
           />
           <Button title="Mostra un exemple" variant="plain" onPress={() => updateCost(() => exampleCostData())} />
         </Card>
-        <PrivacyNote />
       </Screen>
     );
   }
@@ -177,7 +179,7 @@ export default function CostScreen() {
       </Section>
 
       {/* Expenses */}
-      <Section title="Despeses">
+      <Section title="Despeses" info={PRIVACY_TEXT}>
         <Card>
           <Row
             icon={{ ios: 'plus', android: 'add', web: 'add' }}
@@ -221,7 +223,6 @@ export default function CostScreen() {
         </Card>
       </Section>
 
-      <PrivacyNote />
       <Button
         title="Esborra totes les dades del cost"
         variant="plain"
@@ -353,20 +354,13 @@ function MoneyInput({
   );
 }
 
-function PrivacyNote() {
-  return (
-    <View style={styles.privacy}>
-      <SFIcon icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }} size={13} color={Colors.secondaryLabel} />
-      <Label style={{ flex: 1 }}>
-        Aquestes dades només es guarden en aquest telèfon. Compartir-les de forma anònima per a estadístiques serà
-        opcional i sempre amb el teu consentiment.
-      </Label>
-    </View>
-  );
-}
+/** Shown behind the ⓘ of the expenses card (and of the empty state). */
+const PRIVACY_TEXT =
+  'Aquestes dades només es guarden en aquest telèfon. Compartir-les de forma anònima per a estadístiques serà opcional i sempre amb el teu consentiment.';
 
 const styles = StyleSheet.create({
   empty: { alignItems: 'center', padding: Spacing.xl, gap: Spacing.md },
+  emptyInfo: { position: 'absolute', top: Spacing.md, right: Spacing.md },
   emptyText: { textAlign: 'center', color: Colors.secondaryLabel },
   exampleBanner: {
     flexDirection: 'row',
@@ -401,6 +395,5 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.fill,
     borderRadius: 8,
   },
-  privacy: { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing.lg, alignItems: 'flex-start' },
 });
 
