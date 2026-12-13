@@ -65,7 +65,7 @@ export default function SettingsScreen() {
           <Card>
             <Row
               icon={{ ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
-              iconColor={Colors.gray}
+              iconColor={Colors.orange}
               title="Recordatori diari"
               subtitle="Només funciona a l’app del mòbil (iPhone o Android)."
             />
@@ -93,12 +93,12 @@ export default function SettingsScreen() {
           <Separator inset={57} />
           <Row
             icon={{ ios: 'square.and.arrow.up', android: 'ios_share', web: 'download' }}
-            iconColor={Colors.blue}
+            iconColor={Colors.indigo}
             title={exporting ? 'Exportant…' : 'Exporta les meves dades'}
             subtitle="Totes les dades en un fitxer (JSON)."
+            chevron
             onPress={exportData}
           />
-
           <Separator inset={57} />
           <Row
             icon={{ ios: 'trash.fill', android: 'delete', web: 'delete' }}

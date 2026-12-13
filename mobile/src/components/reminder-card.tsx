@@ -1,10 +1,10 @@
 /** "Notificacions" in Configuració: turn the daily check-in reminder on or off and choose its time (20:00 by default). */
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 
-import { Card, Row, Section, Separator } from '@/components/ui';
-import { Colors, Spacing, Type } from '@/constants/theme';
+import { Card, Row, Section, Separator, Toggle } from '@/components/ui';
+import { Colors, Type } from '@/constants/theme';
 import { formatReminderTime, type ReminderSettings } from '@/lib/reminder-times';
 import { REMINDERS_SUPPORTED } from '@/lib/reminders';
 import { useAppData } from '@/lib/store';
@@ -19,7 +19,7 @@ export function ReminderCard() {
   return (
     <Section
       title="Notificacions"
-      footer={
+      info={
         settings.enabled
           ? `Cada dia a les ${formatReminderTime(settings)}, si encara no has fet el registre. La notificació es genera al mòbil.`
           : 'Sense recordatori. El pots tornar a activar quan vulguis.'
@@ -28,28 +28,27 @@ export function ReminderCard() {
         <Row
           icon={{ ios: 'bell.fill', android: 'notifications', web: 'notifications' }}
           iconColor={Colors.orange}
-          title="Recorda’m fer el registre"
-          right={
-            <Switch
-              value={settings.enabled}
-              onValueChange={(enabled) => update({ enabled })}
-              accessibilityLabel="Recordatori diari"
-            />
-          }
+          title="Recordatori diari"
+          subtitle="Si encara no has fet el registre."
+          right={<Toggle value={settings.enabled} onChange={(enabled) => update({ enabled })} label="Recordatori diari" />}
         />
         {settings.enabled ? (
           <>
             <Separator inset={57} />
-            <View style={styles.timeRow}>
-              <Text style={[Type.body, styles.timeLabel]}>Hora</Text>
-              <TimeField value={settings} onChange={(hour, minute) => update({ hour, minute })} />
-            </View>
+            <Row
+              icon={{ ios: 'clock.fill', android: 'schedule', web: 'schedule' }}
+              iconColor={Colors.orange}
+              title="Hora"
+              right={<TimeField value={settings} onChange={(hour, minute) => update({ hour, minute })} />}
+            />
           </>
         ) : null}
         {inexact ? (
           <>
-            <Separator />
+            <Separator inset={57} />
             <Row
+              icon={{ ios: 'alarm.fill', android: 'alarm', web: 'alarm' }}
+              iconColor={Colors.orange}
               title="Fes que soni a l’hora exacta"
               subtitle="Android pot endarrerir el recordatori uns minuts. Toca per permetre alarmes i recordatoris a l’app."
               onPress={allowExact}
@@ -59,8 +58,10 @@ export function ReminderCard() {
         ) : null}
         {blocked ? (
           <>
-            <Separator />
+            <Separator inset={57} />
             <Row
+              icon={{ ios: 'bell.slash.fill', android: 'notifications_off', web: 'notifications_off' }}
+              iconColor={Colors.red}
               title="Les notificacions estan desactivades"
               subtitle="Activa-les a la configuració del mòbil perquè el recordatori pugui sonar."
               onPress={openSettings}
@@ -124,13 +125,5 @@ function TimeField({
 }
 
 const styles = StyleSheet.create({
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-    minHeight: 44,
-  },
-  timeLabel: { flex: 1, paddingLeft: 41 },
   pill: { backgroundColor: Colors.fill, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 6 },
 });
