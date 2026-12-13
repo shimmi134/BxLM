@@ -248,7 +248,17 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
   },
   smallButton: { paddingHorizontal: Spacing.sm },
-  ageInput: { ...Type.body, color: Colors.blue, width: 56, textAlign: 'right', paddingVertical: 4 },
+  // Same pill as the reminder's "Hora" field (reminder-card.tsx).
+  ageInput: {
+    ...Type.body,
+    color: Colors.blue,
+    backgroundColor: Colors.fill,
+    borderRadius: 8,
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    minWidth: 56,
+    textAlign: 'center',
+  },
   error: { ...Type.footnote, color: Colors.red },
   errorConnected: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
 });

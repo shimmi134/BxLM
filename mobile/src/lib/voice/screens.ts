@@ -76,6 +76,15 @@ export function shortOptions(screen: VoiceScreen): string {
   return n === 1 ? 'Digues 1, una altra pantalla, o «ajuda».' : `Digues un número del 1 al ${n}, una altra pantalla, o «ajuda».`;
 }
 
+/** Configuració is not a tab: Mode veu can be switched on there, so it says where the person is and how to move on. */
+export function settingsScreen(): VoiceScreen {
+  return {
+    tab: 'avui', // not used: the screen has no options that change data
+    intro: 'Ets a Configuració: el recordatori diari, el mode veu i la privacitat.',
+    options: [],
+  };
+}
+
 /** Said when Mode veu resumes after a check-in it started: straight to the forecast, the core of the app. */
 export function afterCheckInScreen(): VoiceScreen {
   return {

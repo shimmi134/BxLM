@@ -9,10 +9,10 @@
  * (Art. 7.1); when the notice changes, the screen is shown again until the person accepts the new one.
  */
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PrivacyPolicyView } from '@/components/privacy-policy';
-import { Button, Card, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, Section, Separator, SFIcon, Toggle } from '@/components/ui';
 import { VoiceModeChoice } from '@/components/voice-mode-choice';
 import { Colors, Ink, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
@@ -171,7 +171,7 @@ export function ConsentSheet({
                       <Text style={Type.body}>{PERSONAL_USE}</Text>
                       <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{PERSONAL_USE_DETAIL}</Text>
                     </View>
-                    <ConsentSwitch value disabled />
+                    <Toggle value disabled />
                   </View>
                   {CHOICES.map((c) => (
                     <View key={c.key}>
@@ -181,7 +181,7 @@ export function ConsentSheet({
                           <Text style={Type.body}>{c.title}</Text>
                           <Text style={[Type.footnote, { color: Colors.secondaryLabel }]}>{c.detail}</Text>
                         </View>
-                        <ConsentSwitch
+                        <Toggle
                           value={choices[c.key]}
                           onChange={(v) => setChoices((prev) => ({ ...prev, [c.key]: v }))}
                           label={c.title}
@@ -205,30 +205,6 @@ export function ConsentSheet({
         </View>
       </View>
     </Modal>
-  );
-}
-
-function ConsentSwitch({
-  value,
-  onChange,
-  disabled,
-  label,
-}: {
-  value: boolean;
-  onChange?: (v: boolean) => void;
-  disabled?: boolean;
-  label?: string;
-}) {
-  return (
-    <Switch
-      value={value}
-      disabled={disabled}
-      onValueChange={onChange}
-      accessibilityLabel={label}
-      trackColor={{ true: Colors.green, false: '#E9E9EA' }}
-      thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
-      {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
-    />
   );
 }
 

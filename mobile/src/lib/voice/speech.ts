@@ -67,14 +67,32 @@ export async function getVoiceSupport(lang: string): Promise<VoiceSupport> {
   return support;
 }
 
-export async function requestVoicePermission(): Promise<boolean> {
+export type VoicePermission = 'granted' | 'denied' | 'unavailable';
+
+/**
+ * Asks for the microphone and speech recognition, with the system's own dialog if the person hasn't answered yet, and
+ * says how it went. On the web the recognition module always answers "granted", so the microphone is asked for
+ * directly (the browser's prompt; refused or blocked = denied).
+ */
+export async function requestVoicePermission(): Promise<VoicePermission> {
   const rec = await loadRecognition();
-  if (!rec) return false;
+  if (!rec) return 'unavailable';
+  if (Platform.OS === 'web') {
+    const media = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
+    if (!media?.getUserMedia) return 'unavailable';
+    try {
+      const stream = await media.getUserMedia({ audio: true });
+      stream.getTracks().forEach((t) => t.stop());
+      return 'granted';
+    } catch {
+      return 'denied';
+    }
+  }
   try {
     const result = await rec.requestPermissionsAsync();
-    return result.granted;
+    return result.granted ? 'granted' : 'denied';
   } catch {
-    return false;
+    return 'denied';
   }
 }
 

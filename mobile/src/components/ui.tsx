@@ -18,6 +18,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   type StyleProp,
@@ -62,7 +63,8 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const [scrollLocked, setScrollLocked] = useState(false);
-  const contentTop = insets.top + Spacing.xxl + Spacing.md;
+  // Screens with a back button start higher: the same gap above the button as between the button and the title.
+  const contentTop = insets.top + (leading ? BACK_GAP : Spacing.xxl + Spacing.md);
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -335,6 +337,31 @@ export function Row({
   );
 }
 
+/** On/off switch with the same look everywhere (green when on, white thumb on Android and web). */
+export function Toggle({
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: boolean;
+  onChange?: (v: boolean) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  return (
+    <Switch
+      value={value}
+      disabled={disabled}
+      onValueChange={onChange}
+      accessibilityLabel={label}
+      trackColor={{ true: Colors.green, false: '#E9E9EA' }}
+      thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
+      {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
+    />
+  );
+}
+
 /* ------------------------------ Buttons ------------------------------ */
 
 export function Button({
@@ -432,6 +459,9 @@ export function Bar({
   );
 }
 
+/** Space above the back button (from the top of the screen) and between it and the title. */
+const BACK_GAP = Spacing.lg;
+
 /** Height of the floating buttons (gear, back): the same as the tab bar's bubble. */
 const BUBBLE_SIZE = 44;
 
@@ -442,7 +472,7 @@ const styles = StyleSheet.create({
   // Every box on a screen is a direct child here, so they are all the same distance apart.
   inner: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.lg },
   header: { marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: Spacing.xs },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: BACK_GAP },
   // Same look as the floating tab bar (app-tabs.tsx): white, translucent with a blur on web, hairline border, soft shadow.
   bubble: {
     height: BUBBLE_SIZE,

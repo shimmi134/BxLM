@@ -110,7 +110,8 @@ export function useVoiceCheckIn(handlers: Handlers) {
     setAlert(false);
     setHeard('');
     try {
-      if (!(await requestVoicePermission())) throw new Error(FATAL_MESSAGES['not-allowed']);
+      const permission = await requestVoicePermission();
+      if (permission !== 'granted') throw new Error(FATAL_MESSAGES[permission === 'unavailable' ? 'unavailable' : 'not-allowed']);
       check();
 
       /** Asks one 0–10 question, says back what it understood and fills the slider. Null if not understood. */

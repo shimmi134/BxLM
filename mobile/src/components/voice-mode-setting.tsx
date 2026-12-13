@@ -4,19 +4,18 @@
  * listen for the phrase with Vosk: not in Expo Go or on the web). The switch is off by default.
  */
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Switch, Text, View } from 'react-native';
-
-import { Button, Card, IconTile, Section, Separator } from '@/components/ui';
-import { Colors, Ink, Spacing, Type } from '@/constants/theme';
+import { Card, Row, Section, Separator, Toggle } from '@/components/ui';
+import { Colors } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { VOICE_LANG } from '@/lib/voice/dialogue';
 import { getVoiceSupport } from '@/lib/voice/speech';
 import { useVoiceMode } from '@/lib/voice/voice-mode';
 
 const WAVE: Icon = { ios: 'waveform', android: 'graphic_eq', web: 'graphic_eq' };
+const MIC: Icon = { ios: 'mic.fill', android: 'mic', web: 'mic' };
 
 export function VoiceModeSetting() {
-  const { wakeAvailable, wakeEnabled, setWakeEnabled, wakeStatus, wakeError, modeActive, startMode } = useVoiceMode();
+  const { wakeAvailable, wakeEnabled, setWakeEnabled, wakeStatus, wakeError, modeActive, startMode, stopMode } = useVoiceMode();
   const [recognition, setRecognition] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -42,7 +41,7 @@ export function VoiceModeSetting() {
   return (
     <Section
       title="Mode veu"
-      footer={
+      info={
         'En el mode veu, l’app t’explica cada pantalla, què hi ha i què pots fer, i hi respons parlant: digues «Demà», «Historial», ' +
         '«ajuda» o «surt».' +
         (wakeAvailable
@@ -51,37 +50,31 @@ export function VoiceModeSetting() {
       }>
       <Card>
         {recognition ? (
-          <View style={styles.button}>
-            <Button title={modeActive ? 'Mode veu actiu' : 'Inicia el mode veu'} onPress={startMode} disabled={modeActive} />
-          </View>
+          <Row
+            icon={WAVE}
+            iconColor={Colors.blue}
+            title="Mode veu"
+            subtitle="L’app et diu què hi ha a cada pantalla i hi respons parlant."
+            right={
+              <Toggle
+                value={modeActive}
+                onChange={(on) => (on ? startMode() : stopMode())}
+                label="Mode veu"
+              />
+            }
+          />
         ) : null}
-        {recognition && wakeAvailable ? <Separator /> : null}
+        {recognition && wakeAvailable ? <Separator inset={57} /> : null}
         {wakeAvailable ? (
-          <View style={styles.row}>
-            <IconTile icon={WAVE} color={Colors.blue} />
-            <View style={{ flex: 1 }}>
-              <Text style={Type.body}>Activa’l dient «Mode veu»</Text>
-              {status ? (
-                <Text style={[Type.footnote, { color: wakeStatus === 'error' ? Ink.red : Colors.secondaryLabel }]}>
-                  {status}
-                </Text>
-              ) : null}
-            </View>
-            <Switch
-              value={wakeEnabled}
-              onValueChange={setWakeEnabled}
-              accessibilityLabel="Activa el mode veu dient Mode veu"
-              trackColor={{ true: Colors.green, false: '#E9E9EA' }}
-              thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
-            />
-          </View>
+          <Row
+            icon={MIC}
+            iconColor={Colors.blue}
+            title="Activa’l dient «Mode veu»"
+            subtitle={status ?? undefined}
+            right={<Toggle value={wakeEnabled} onChange={setWakeEnabled} label="Activa el mode veu dient Mode veu" />}
+          />
         ) : null}
       </Card>
     </Section>
   );
 }
-
-const styles = StyleSheet.create({
-  button: { padding: Spacing.md },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 12 },
-});
