@@ -5,6 +5,7 @@
  * Runs on EAS before install (`eas-build-pre-install` in package.json) and locally with `npm run vosk-model`.
  * Does nothing if the model is already there. The folder is git-ignored.
  */
+import { Buffer } from 'node:buffer';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
