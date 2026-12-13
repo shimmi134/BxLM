@@ -117,8 +117,7 @@ Held-out people, 10-fold, MS patients only ([`model/report_population.txt`](../m
 - **Next-day fatigue is hard to predict from population data.** Today's and tomorrow's deviations correlate at only r = 0.19 in the ETH data, which matches Moebus et al.
   ("state fatigue harder to model in MS"). A population model gives modest discrimination (AUROC ~0.6).
 - **Personalising** didn't improve error *within the ETH data* (RMSE 0.988 without updating, 0.997 with). Two weeks of noisy ratings per person are too few.
-  The mechanism pays off over months. The demo ([`model/demo_personalisation.py`](../model/demo_personalisation.py)) shows it on a **simulated** heat-sensitive patient
-  with real Barcelona 2025 weather: the heat weight stays near 0 through the spring (few hot days), reaches +0.28 by day 90 and +0.24 by day 150 (true value +0.25).
+  The mechanism should pay off over months, but no real long-term data was available to measure it.
 - **Pitch framing:** "population knowledge gives the starting point; *your* pattern is learnt from your own days, and the app tells you how sure it is". This matches
   the brief's "learn each patient's individual pattern".
 
@@ -236,11 +235,8 @@ python -m venv .venv && .venv/Scripts/pip install -r requirements.txt     # Wind
 #    (fatigueVAS, hrv_segments, everion_walks, Patient_health_info.xlsx, ~50 MB) into data/raw/eth/Dataset/<user>/...
 # 2. Weather (Zurich, for training):
 curl -o data/external/openmeteo_zurich_2019_2021.json "https://archive-api.open-meteo.com/v1/archive?latitude=47.37&longitude=8.55&start_date=2019-09-01&end_date=2021-09-15&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,apparent_temperature_max,relative_humidity_2m_mean,pressure_msl_mean,daylight_duration&timezone=Europe%2FZurich"
-#    Weather (Barcelona, for the demo):
-curl -o data/external/openmeteo_barcelona_2025.json "https://archive-api.open-meteo.com/v1/archive?latitude=41.39&longitude=2.17&start_date=2025-04-01&end_date=2025-08-31&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean&timezone=Europe%2FMadrid"
 python model/build_eth_daily.py        # -> data/processed/eth_daily.csv (git-ignored)
 python model/train_population.py       # -> model/weights_population.json + mobile/src/data/weights-population.json + report
-python model/demo_personalisation.py   # set PYTHONIOENCODING=utf-8 on Windows
 ```
 
 ## 7. ETH dataset notes (useful for whoever touches it next)
