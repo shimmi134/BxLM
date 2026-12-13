@@ -8,12 +8,19 @@ import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-nati
 import { Button, Card, IconTile, Label, Row, Section, Separator } from '@/components/ui';
 import { Colors, Spacing, Type } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
-import { formatTime } from '@/lib/dates';
+import { DateField } from '@/components/date-field';
+import { formatShortDate, formatTime, parseDayKey } from '@/lib/dates';
 import { dailyExertion, heartRateBlocker } from '@/lib/health/exertion';
 import { formatSleepHours, formatSteps } from '@/lib/health/model-inputs';
 import { sleepScore } from '@/lib/health/sleep-score';
 import type { HealthState } from '@/lib/health/use-health';
 import { useAppData } from '@/lib/store';
+
+/**
+ * Demo branch: show the developer row that picks the day the watch data is read for (to test scenarios). Turn it off
+ * before showing the app to people outside the team.
+ */
+const SHOW_DEV_TOOLS = true;
 
 const WATCH_ICON: Icon = { ios: 'applewatch', android: 'watch', web: 'watch' };
 
@@ -28,7 +35,7 @@ const LOOK = {
 } satisfies Record<string, { title: string; icon: Icon; color: string }>;
 
 export function HealthCard() {
-  const { health, today } = useAppData();
+  const { health } = useAppData();
   if (health.availability === 'unsupported') return null;
 
   const footer = health.enabled
@@ -37,7 +44,7 @@ export function HealthCard() {
 
   return (
     <Section title="Dades del rellotge" footer={footer}>
-      <Card>{health.enabled ? <Connected health={health} today={today} /> : <NotConnected health={health} />}</Card>
+      <Card>{health.enabled ? <Connected health={health} /> : <NotConnected health={health} />}</Card>
     </Section>
   );
 }
@@ -93,7 +100,12 @@ function NotConnected({ health }: { health: HealthState }) {
   }
 }
 
-function Connected({ health, today }: { health: HealthState; today: string }) {
+function Connected({ health }: { health: HealthState }) {
+  // Today, or the developer's test day (demo branch).
+  const today = health.dataDay;
+  const testDate = health.watchDay ? formatShortDate(parseDayKey(health.watchDay)) : null;
+  const night = testDate ? `La nit del ${testDate}` : 'Aquesta nit';
+  const dayLabel = testDate ? `El ${testDate}` : 'Avui';
   const day = health.log[today];
   const can = (record: (typeof health.granted)[number]) => health.granted.includes(record);
 
@@ -101,8 +113,10 @@ function Connected({ health, today }: { health: HealthState; today: string }) {
   const sleepAllowed = can('SleepSession');
   const sleepValue = day?.sleep ? `${sleepScore(day.sleep, health.age)}/100` : undefined;
   const sleepStatus = day?.sleep
-    ? `Aquesta nit: ${formatSleepHours(day.sleep.hours)}${day.sleep.staged ? '' : ' (només durada)'} · omple el registre`
-    : 'Encara no hi ha dades d’aquesta nit';
+    ? `${night}: ${formatSleepHours(day.sleep.hours)}${day.sleep.staged ? '' : ' (només durada)'} · omple el registre`
+    : testDate
+      ? `No hi ha dades de son de la nit del ${testDate}`
+      : 'Encara no hi ha dades d’aquesta nit';
 
   // Hard exertion: vigorous + 3 × very hard minutes (fills in "Quanta activitat física intensa has fet avui?").
   const exertionAllowed = can('HeartRate') || can('ExerciseSession');
@@ -112,13 +126,15 @@ function Connected({ health, today }: { health: HealthState; today: string }) {
   const blocker = can('HeartRate') ? heartRateBlocker(health.log, today, health.age) : null;
   const exertionStatus = exertion
     ? exertion.source === 'heart-rate'
-      ? `Avui${partial ? ' fins ara' : ''}: ${exertion.vigorousMin} min intensos + ${exertion.veryHardMin} molt intensos${steps} · omple el registre`
-      : `Avui: entrenaments intensos registrats${steps} · omple el registre`
+      ? `${dayLabel}${partial ? ' fins ara' : ''}: ${exertion.vigorousMin} min intensos + ${exertion.veryHardMin} molt intensos${steps} · omple el registre`
+      : `${dayLabel}: entrenaments intensos registrats${steps} · omple el registre`
     : blocker === 'no-age'
       ? 'Escriu la teva edat (a sota) per mesurar-lo amb el pols'
       : blocker === 'no-rest'
         ? `Cal el pols de 3 nits per saber el teu pols en repòs${steps}`
-        : `Encara no hi ha prou pols ni entrenaments d’avui${steps}`;
+        : testDate
+          ? `No hi ha prou pols ni entrenaments del ${testDate}${steps}`
+          : `Encara no hi ha prou pols ni entrenaments d’avui${steps}`;
 
   const rows = [
     { key: 'sleep', look: LOOK.sleep, allowed: sleepAllowed, value: sleepValue, status: sleepStatus },
@@ -165,6 +181,7 @@ function Connected({ health, today }: { health: HealthState; today: string }) {
           />
         }
       />
+      {SHOW_DEV_TOOLS ? <DevWatchDay health={health} /> : null}
       <Separator />
       <View style={styles.footerRow}>
         {health.syncing ? <ActivityIndicator size="small" /> : null}
@@ -192,7 +209,34 @@ function Connected({ health, today }: { health: HealthState; today: string }) {
   );
 }
 
+/** Demo branch, developers only: which day's watch data fills in the check-in (to test scenarios with past days). */
+function DevWatchDay({ health }: { health: HealthState }) {
+  const { today } = useAppData();
+  return (
+    <>
+      <Separator inset={57} />
+      <Row
+        icon={{ ios: 'calendar', android: 'calendar_today', web: 'calendar_today' }}
+        iconColor={health.watchDay ? Colors.orange : Colors.gray}
+        title="Dia de les dades (proves)"
+        subtitle={
+          health.watchDay
+            ? 'Desenvolupament: el registre d’avui s’omple amb aquest dia'
+            : 'Desenvolupament: tria un dia passat per provar escenaris'
+        }
+        right={<DateField value={health.dataDay} onChange={health.setWatchDay} maximumDate={parseDayKey(today)} />}
+      />
+      {health.watchDay ? (
+        <View style={styles.devReset}>
+          <Button title="Torna a avui" variant="plain" onPress={() => health.setWatchDay(null)} style={styles.smallButton} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
+  devReset: { alignItems: 'flex-end', paddingRight: Spacing.sm },
   connect: { padding: Spacing.lg, gap: Spacing.md },
   connectHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   footerRow: {

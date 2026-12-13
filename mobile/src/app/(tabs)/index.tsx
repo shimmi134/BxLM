@@ -121,12 +121,12 @@ function watchHint(field: Field, suggestion: WatchSuggestion): string | undefine
 }
 
 function CheckInForm({ initial, onDone }: { /** Today's check-in, when it is being changed. */ initial?: CheckIn; onDone: () => void }) {
-  const { submitCheckIn, health, today } = useAppData();
+  const { submitCheckIn, health } = useAppData();
   // What the watch suggests for sleep and activity (only with Health Connect on). It fills in those questions until the
-  // person moves the slider; the person's answer is what is saved.
+  // person moves the slider; the person's answer is what is saved. `dataDay` is today, or a developer's test day (demo).
   const suggestion = useMemo<WatchSuggestion>(
-    () => (health.enabled ? watchSuggestion(health.log, today, health.age) : {}),
-    [health.enabled, health.log, today, health.age],
+    () => (health.enabled ? watchSuggestion(health.log, health.dataDay, health.age) : {}),
+    [health.enabled, health.log, health.dataDay, health.age],
   );
   const [touched, setTouched] = useState<Record<Field, number | null>>({
     fatigue: initial?.fatigue ?? null,
