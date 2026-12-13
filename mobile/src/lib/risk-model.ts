@@ -211,8 +211,8 @@ export function inputZ(history: DayRecord[], date: string, field: 'sleep' | 'str
   return personalZ(day?.[field], recent(history, date).map((d) => d[field]));
 }
 
-/** Points the weather of day `date` added to that day's fatigue, according to the person's current weights. */
-function weatherEffect(state: PersonalState, weather: Record<string, DayWeather> | undefined, date: string): number {
+/** Points the weather of day `date` itself added to that day's fatigue, according to the person's current weights. */
+function directWeatherEffect(state: PersonalState, weather: Record<string, DayWeather> | undefined, date: string): number {
   const w = weather?.[date];
   if (!w) return 0;
   const wPrev = weather?.[shiftDay(date, -1)];
@@ -224,10 +224,33 @@ function weatherEffect(state: PersonalState, weather: Record<string, DayWeather>
   );
 }
 
+/** How many earlier days of weather are followed when adding up what is carried over through yesterday's fatigue. */
+const CARRY_DAYS = 14;
+
+/**
+ * All the points the weather put into the fatigue of day `date`: that day's own effect plus what earlier days left through
+ * fatigue persistence. In the model fatigue tomorrow = usual + persistence × (fatigue today − usual) + weather + ..., so a hot
+ * day still shows in the next days' fatigue: effect(d) = direct(d) + persistence × effect(d − 1). Persistence is kept in
+ * [0, 0.95] so the sum stays finite.
+ */
+function weatherEffect(state: PersonalState, weather: Record<string, DayWeather> | undefined, date: string): number {
+  if (!weather) return 0;
+  const persistence = Math.min(0.95, Math.max(0, state.mean[FEATURE_NAMES.indexOf('fatigue_today')]));
+  let total = 0;
+  let factor = 1;
+  for (let k = 0; k < CARRY_DAYS && factor > 1e-4; k++) {
+    total += factor * directWeatherEffect(state, weather, shiftDay(date, -k));
+    factor *= persistence;
+  }
+  return total;
+}
+
 /**
  * The person's usual fatigue: mean of the last 90 rated days before `date`, minus what the weather is already known to have
- * added on each of those days, or the population value at the start. Without that correction a hot fortnight raises
- * "usual" and hides the heat effect (checked on simulated patients: the heat weight came out at a third of its true value).
+ * added on each of those days (its own effect and the part carried over from earlier days), or the population value at the
+ * start. Without that correction a hot fortnight raises "usual" and then counts again as heat (checked on simulated patients:
+ * with no correction the heat weight came out at about half its true value; removing only each day's own effect still
+ * over-forecast by about 0.13 points, removing the carried-over part too leaves about 0.02, docs/07-risk-model.md §5g).
  */
 export function usualFatigue(
   state: PersonalState,

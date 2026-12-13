@@ -181,7 +181,7 @@ Open copies live on the Generalitat's Socrata portal `analisi.transparenciacatal
 
 | Dataset | What's in it | Access | Weekend-feasible? |
 |---|---|---|---|
-| **elevateMS** (Sage Bionetworks, 2017–2019) ✅ | 12-week smartphone study: 660 enrolled, **495 with MS** + 134 controls. Self-reported symptoms and **triggers**, active tests (finger tapping, DSST, finger-to-nose, walk/balance) **and local weather logged at each test** (temperature, humidity, cloud cover, pressure). | Synapse; listed as `syn21140362` by a third-party catalogue ⚠️. Needs a Synapse account, likely qualified-researcher / controlled terms. Contact elevateMS@sagebase.org | Unlikely, but **cite its findings**: it is the closest prior work to our idea |
+| **elevateMS** (Sage Bionetworks, 2017–2019) ✅ | 12-week smartphone study: 660 enrolled, **495 with MS** + 134 controls. Self-reported symptoms and **triggers**, active tests (finger tapping, DSST, finger-to-nose, walk/balance) **and local weather logged at each test** (temperature, humidity, cloud cover, pressure). | Synapse; listed as `syn21140362` by a third-party catalogue ⚠️. Needs a Synapse account, likely qualified-researcher / controlled terms. Contact elevateMS@sagebase.org | Unlikely, but **cite its findings**: it is the closest prior work to our idea. Checked 2026-12-12: the daily check-in rates health, mobility and pain (5-point), **no daily fatigue rating**, so it can't give fatigue weights (`07-risk-model.md` §5f) |
 | MSOAC placebo database (C-Path) | Pooled placebo arms of MS trials (EDSS, T25FW, 9HPT, SDMT…) | Request via C-Path | No |
 | MSBase registry | Large international clinical registry (relapses, EDSS) | Collaboration only | No; cite only (Spelman 2014 seasonality) |
 

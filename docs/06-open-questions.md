@@ -17,8 +17,18 @@ Tick these off and write the answers inline (with who answered and when).
 - [ ] **Voice:** which language do patients prefer (Catalan, Spanish, both)? Could anyone with mild dysarthria try the spoken check-in? (Owner: Sami)
 
 ## Scope and judging
-- [ ] **Judging criteria** and weights (technical? impact? design? pitch?).
-- [ ] **Deliverable format:** live demo? slides? repo? Pitch length?
+- [x] **Judging criteria:** two, with no weights given. *Technology*: how technically impressive is it? *Challenge resolution*:
+  does it solve the challenge, and could it really help? The organising team (Hackers@UPC) judges. Prize: €100 for the best
+  project of each challenge, ours included ("Demà, millor").
+  ([Devpost](https://bitsxlamarato-2026.devpost.com/), checked 2026-12-13)
+- [x] **Deliverable format:**
+  - **Submission:** a project page on Devpost. Submissions close **13 Dec 2026 at 12:00 (GMT+1)**; winners are announced at
+    17:30.
+  - **Presentation:** a presentation with a **live demo** at the assigned place. Slides with no real demo are not allowed.
+  - **Prize eligibility:** only teams that present can win.
+
+  Pitch length: not stated. ([rules](https://bitsxlamarato-2026.devpost.com/rules),
+  [dates](https://bitsxlamarato-2026.devpost.com/details/dates))
 - [ ] Do they expect all **three** parts (cross, learn, quantify) working, or is depth in one plus mock-ups for the others OK?
 - [ ] Must the **ALS extension** be in the demo, or is the narrative enough?
 - [ ] Any preferred format (app / watch / voice / chatbot / clinical dashboard)?

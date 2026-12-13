@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
 import { IconTile, SFIcon, useScrollLock } from '@/components/ui';
-import { Colors, Fonts, Spacing, Type, inkOf } from '@/constants/theme';
+import { Colors, Fonts, Spacing, Type, inkOf, weight } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
 export function ScaleQuestion({
@@ -179,10 +179,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.rounded,
     fontSize: 34,
     lineHeight: 40,
-    fontWeight: '700',
+    ...weight('700'),
     fontVariant: ['tabular-nums'],
   },
-  valueMax: { fontSize: 15, fontWeight: '600', color: Colors.tertiaryLabel },
+  valueMax: { fontSize: 15, ...weight('600'), color: Colors.tertiaryLabel },
   slider: { width: '100%', height: 40, marginTop: Spacing.xs, justifyContent: 'center', cursor: 'pointer' },
   readOnlyBar: { flexDirection: 'row', gap: 6 },
   readOnlySegment: { flex: 1, height: 4, borderRadius: 2 },

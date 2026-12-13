@@ -20,7 +20,7 @@ Checks before pushing: `npx tsc --noEmit` and `npx expo lint`.
 
 | Tab | File | Requirement | What it does |
 |---|---|---|---|
-| **Avui** | `src/app/index.tsx` | R1 | Daily check-in: fatigue, stress, sleep quality, physical activity (0–10 sliders), plus a yes/no on **relapse symptoms** (new, or worse and lasting > 24 h). A "yes" shows "Podria ser un brot" (clinical team / 112), and that day gets no forecast and is not learnt from; neither is the recovery after it: up to 30 days after the last "yes", less once fatigue is back near its pre-relapse level for 3 days in a row (Demà says until when). **One submission per day**: after sending it shows "Registre d'avui fet" until local midnight. On Android, the **"Dades del rellotge"** card connects Health Connect and the watch **fills in sleep and activity** (see below). **Daily reminder**, 20:00 by default. Below it, a "Privacitat" row that reopens the consent screen (the separate safety card was removed: the relapse question covers it). |
+| **Avui** | `src/app/index.tsx` | R1 | Daily check-in: fatigue, stress, sleep quality, physical activity (0–10 sliders), plus a yes/no on **relapse symptoms** (new, or worse and lasting > 24 h). A "yes" shows "Podria ser un brot" (clinical team / 112), and that day gets no forecast and is not learnt from; neither is the recovery after it: up to 30 days after the last "yes", less once fatigue is back near its pre-relapse level for 3 days in a row (Demà says until when). **One submission per day**: after sending it shows "Registre d'avui fet" until local midnight. On Android, the **"Dades del rellotge"** card connects Health Connect and the watch **fills in sleep and activity** (see below). The **daily reminder** (20:00 by default), the **"Veu"** section and the **"Privacitat"** row that reopens the consent screen are in **Configuració** (gear at the top right). The separate safety card was removed: the relapse question covers it. |
 | **Demà** | `src/app/dema.tsx` | R2 + R3 | Expected fatigue for tomorrow from the **personal model** (tomorrow's **real** temperature from Open-Meteo, fetched when the app opens), labelled with the same rule as the high-fatigue days everywhere (`fatigueLevel` in `factors.ts`): "Dia de fatiga alta" (≥ usual + 1.5 or ≥ 7), "Més fatiga del normal" (≥ usual + 0.5) or "Fatiga normal per a tu", and under it the **risk of a pseudo-relapse** tomorrow (baix < 20%, moderat < 50%, alt ≥ 50% probability of a high-fatigue day; `pseudoRelapseRisk`, ⚠️ cut-offs are a team choice). With relapse symptoms today it shows the relapse alert instead of a forecast. 80% range and confidence. **Why**: one bullet for every model input (all seven, always), most influential first: the input's check-in icon, its name, how it is today in small grey text, a label and its points in small. Labels: lleu / moderat / fort or "Redueix la fatiga" (present today, clear weight); "Efecte no clar" (present today, but the person's weight still has a 90% interval that includes zero); "Sense efecte demà" (as usual today, so it adds nothing). Under it, the place the temperature is for and the Open-Meteo credit. **No forecast** until today's check-in is done and the temperature has loaded (`getForecast` returns null): the screen asks for the check-in instead. This week's chart (grey bars, red on high-fatigue days as in Historial, tomorrow striped) with a dotted line at the week's mean, then the usual fatigue in its own card. |
 | **Historial** | `src/app/desencadenants.tsx` | R3 | Period picker (90 dies / 1 any / Màx), a fatigue chart with the period's KPIs, the person's learnt effect of each of the seven factors (the six agreed ones plus fatigue of the day before), laid out like Demà's reasons: label (lleu / moderat / fort, "Et sol ajudar", or "Efecte no clar" while the 90% interval still crosses zero), points, and a short self-care tip only when the factor clearly raises fatigue ⚠️ (tips to review with the clinical team). Then every high-fatigue day with its conditions (temperature of that day; fatigue, sleep, stress and activity from the day before). A **high-fatigue day** uses the same rule as the forecast everywhere: fatigue ≥ usual + 1.5 or ≥ 7 (`isHighFatigueDay` in `risk-model.ts`). Tapping a factor opens a minimal line chart of how its effect (points) changed over the chosen period, on a scale that fits the line with labelled ticks (`trend` in `getTriggersReport`, geometry in `src/lib/trend.ts`). **Exports an A4 PDF for the doctor** (`src/lib/report-html.ts`, which also keeps the day counts per factor), with the same chart for every factor. Days with possible relapse symptoms are listed apart ("Possibles brots", also in the PDF), never as high-fatigue days. With fewer than 14 learning days it offers a simulated demo patient. |
 | **Cost** | `src/app/cost.tsx` | R4 | Hidden cost while waiting for dependency benefits: application/resolution dates, amount of the benefit (€/month), expenses (one-off, weekly, monthly) in five categories, care ("Cura i assistència") included as a category. Top card: all expenses up to today − benefit received since the resolution (€/month × months) = out of pocket, plus days waited. "On van els diners" and the expense list ignore the benefit: they show what the illness costs. |
@@ -51,21 +51,21 @@ Where it works:
   is installed; otherwise they're shown on screen.
 - **Nothing is recorded or stored except the four numbers.**
 
-**Mode veu (whole app by voice).** "Inicia el mode veu" on Avui (or saying "Mode veu", below) starts a conversation: on each
+**Mode veu (whole app by voice).** "Inicia el mode veu" in Configuració (or saying "Mode veu", below) starts a conversation: on each
 tab it says what the screen is for, its main data and numbered options (Avui: do/hear the check-in, safety; Demà: why, range and
 confidence, the week, tomorrow's weather; Historial: factors, high-fatigue days, possible relapses, demo patient; Cost: where the money
 goes, the aid, last expenses). Say a tab name, an option name or number, "què hi ha", "ajuda", "repeteix" or "surt". A floating bar
 shows what it says and hears, with big "Respon ja" (cut the speech, listen now) and "Surt" buttons. The full option list is said on arriving at a screen, then a short "Digues un número del 1 al N". After a check-in started from Mode veu it offers tomorrow's forecast ("Registre enviat. Vols saber la previsió de demà?"). Listening waits up to 20 s and asks Android to end an answer after 1–1.5 s of silence. Texts come from the same functions the screens use (`src/lib/voice/screens.ts`), the
 commands are parsed in `commands.ts` (tested by `npm run test:voice`), the loop is `session.ts`.
 
-**"Mode veu" by voice (opt-in).** The "Veu" section on Avui has a switch, **off by default**: while the app is open and in front,
+**"Mode veu" by voice (opt-in).** The "Veu" section in Configuració has a switch, **off by default**: while the app is open and in front,
 the phone listens only for the phrase **"Mode veu"** with [Vosk](https://alphacephei.com/vosk/) (offline Catalan model, grammar
 `["mode veu", "[unk]"]`, no audio leaves the phone). Hearing it starts Mode veu. It pauses while the check-in talks, in the background and before consent. Files: `src/lib/voice/wake.ts` (`wake.web.ts`
 is a stub), `src/lib/voice/voice-mode.tsx` (provider in `_layout.tsx`), `src/components/voice-mode-setting.tsx`.
 - The model (`vosk-model-small-ca-0.4`, 43 MB zip, 91 MB unpacked) is **not in git**: `npm run vosk-model` downloads it to
   `assets/model-ca`, and EAS runs the same script before installing (`eas-build-pre-install`). The `react-native-vosk` plugin
   in `app.json` bundles it.
-- **First launch:** before the consent screen, a first "Mode veu" screen (`src/components/voice-mode-intro.tsx` with `voice-mode-choice.tsx`); the consent screen follows. When reopened from Avui, the consent screen shows the same card to change it. The app asks aloud
+- **First launch:** before the consent screen, a first "Mode veu" screen (`src/components/voice-mode-intro.tsx` with `voice-mode-choice.tsx`); the consent screen follows. When reopened from Configuració, the consent screen shows the same card to change it. The app asks aloud
   "Vols activar el mode veu?" and listens for "sí"/"no" **with Vosk, offline** (consent isn't given yet, so no audio may leave
   the phone); the "Sí, activa-ho" / "No, ara no" buttons work too and stop the listening. Not answering leaves it off.
 - Needs a new development build after this change (`npx eas-cli build -p android --profile development`).
@@ -157,7 +157,7 @@ looks at effort at and beyond the top of that range:
   read, when the app opens, when the day changes and when it comes back to the foreground (at most every 10 min). Inside the window read,
   data deleted in Health Connect is deleted here too; a revoked permission removes that data from every stored day. "Desconnecta" deletes
   the stored summaries (Health Connect itself is not touched).
-- **Only daily summaries are stored** (AsyncStorage `bxlm.health.v2`: the night's sleep parts, minutes per heart-rate band, workout
+- **Only daily summaries are stored** (encrypted, `bxlm.health.v2`: the night's sleep parts, minutes per heart-rate band, workout
   minutes, steps); raw records stay in Health Connect. Nothing is sent anywhere. The model only sees the check-in answers.
 - **iOS / web:** `health-connect.ts` (no-op): the card is hidden and every question is answered by hand.
 
@@ -194,6 +194,9 @@ npx eas-cli@latest build -p android --profile preview   # first time: let it cre
 ```
 
 Open the link it prints on the phone, install the APK (allow installing from the browser), open the app. It runs on its own (no Metro).
+Release builds are minified with R8: `app.json` (`expo-build-properties` → `extraProguardRules`) keeps JNA and Vosk (Mode veu's
+wake phrase) and ignores JNA's reference to `java.awt`, which doesn't exist on Android; without it the build stops at
+`minifyReleaseWithR8` ("Missing class java.awt.Component").
 Before trying it, turn on writing to Health Connect in the watch's own app (Samsung Health: Settings → Health Connect; Garmin Connect:
 needs Android 14+).
 
@@ -217,14 +220,48 @@ Tested in Node and in the web build only, not yet on a real Android phone.
 
 On first launch a consent screen (`src/components/consent-sheet.tsx`) explains what happens to the data and asks, as separate
 opt-ins, whether to share with the clinical team, for anonymous research and for aggregated cost statistics (personal use is
-required). It can be reopened from Avui. In this prototype the choices are only saved (`bxlm.consent.v1`): nothing is shared, and
-no location is asked for before accepting. Everything is stored on the device with AsyncStorage (unencrypted), including the daily Health Connect summaries
-(Health Connect is opt-in and read-only). The only data that
-leaves the phone is the rounded location sent to Open-Meteo. Before real use: encrypted storage and real sharing behind these toggles
-(see `docs/05-modelling-and-design.md` §5).
+required). It can be reopened from Configuració (Privacitat). In this prototype the choices are only saved (`bxlm.consent.v1`): nothing is shared, and
+no location is asked for before accepting. The only data that leaves the phone is the rounded location sent to Open-Meteo.
+
+**Encryption at rest (GDPR Art. 32).** Everything the app saves (check-ins, expenses, temperatures, consent, the daily Health
+Connect summaries, settings) goes through `src/lib/encrypted-storage.ts`, never straight to AsyncStorage; eslint refuses the
+AsyncStorage import anywhere else.
+- **Cipher:** each value is sealed with AES-256-GCM (`src/lib/encryption.ts`, `@noble/ciphers`). It gets a fresh random 12-byte
+  nonce, and its key name is the associated data. It is stored as `enc1:` + base64.
+- **Key:** made once from the system's secure random source (`expo-crypto`) and kept in the iOS Keychain or the Android Keystore
+  (`expo-secure-store`, "this device only": not in backups, not on other devices).
+- **Older installs:** plain values saved before encryption existed are sealed the first time they are read.
+- **Values that cannot be opened** (another key, or altered) are treated as empty, with a console warning.
+- **Web** is only a development preview: there the key sits in localStorage beside the data.
+- **Tests:** `npm run test:encryption` checks UTF-8, base64 and AES-GCM against Node's own implementations (OpenSSL), plus
+  tampering, wrong key and wrong name.
+
+**Configuració › Privacitat** has every right in one place:
+
+| Row | GDPR | What it does |
+|---|---|---|
+| Les teves dades i què comparteixes | Art. 7, 9 | Reopens the consent screen; each sharing option can be switched off on its own (withdrawal, Art. 7.3) |
+| Política de privacitat | Art. 13 | The privacy notice (`src/lib/privacy-policy.ts`, shown by `src/components/privacy-policy.tsx`) |
+| Exporta les meves dades | Art. 15, 20 | Every saved value, decrypted, in one JSON file (`src/lib/my-data.ts`). Phones: system share sheet. Web: download. The key is never included |
+| Esborra totes les meves dades | Art. 17, 7.3 | After a confirmation: deletes every saved value, the key and the last exported file, disconnects the watch and goes back to the consent screen. It is also how the whole consent is withdrawn |
+
+The confirmations use `src/components/dialog.tsx`: the system alert on phones, a dialog drawn by the app on web (`Alert` has no
+buttons there, and some browsers block `confirm()`, which then answers "no" without showing anything).
+
+**Privacy notice and consent record.**
+- The notice opens from the consent screen too ("Llegeix la política de privacitat"), on first launch, before accepting. The
+  screen also says how to withdraw consent.
+- Accepting saves the notice's version (`PRIVACY_POLICY_VERSION`) and the exact text accepted with the choices made
+  (`Consent.acceptedText`, Art. 7.1).
+- When the notice changes, bump `PRIVACY_POLICY_VERSION`: the consent screen comes back ("Hem actualitzat la privacitat") with the
+  earlier choices, until the person accepts the new text. Consents saved before the notice existed are asked again once.
+
+Still to do before real use: the controller's name and DPO contact in the notice (placeholders now), and real sharing behind the
+toggles (see `docs/05-modelling-and-design.md` §5).
 
 ## Notes
 
 - Tested in the browser (Expo web) and in Expo Go on a phone. The same custom tab bar is used on every platform
   (`src/components/app-tabs.tsx`).
-- In development builds the Avui tab shows "Esborra el registre d'avui" to test the form again; it is hidden in production.
+- Once today's check-in is sent, Avui shows "Modifica el registre": the form opens again with today's answers and "Desa els canvis"
+  overwrites them (still one check-in per day; the model and Historial use the new values).

@@ -4,7 +4,7 @@
  * summarise), so the voice and the screen never disagree. Short first; details only when asked.
  */
 import { contributionStrength, pseudoRelapseRisk, strengthOf } from '@/data/factors';
-import { CATEGORY_INFO, summarise, type ExpenseCategory } from '@/lib/cost';
+import { CATEGORY_INFO, summarise, waitVsPlaCura, type ExpenseCategory } from '@/lib/cost';
 import { formatLongDate, parseDayKey } from '@/lib/dates';
 import { getForecast, getTriggersReport, getUsualFatigue, getWeek } from '@/lib/forecast';
 import { formatNumber } from '@/lib/format';
@@ -74,6 +74,15 @@ export function shortOptions(screen: VoiceScreen): string {
   const n = screen.options.length;
   if (n === 0) return 'Digues una altra pantalla, o «ajuda».';
   return n === 1 ? 'Digues 1, una altra pantalla, o «ajuda».' : `Digues un número del 1 al ${n}, una altra pantalla, o «ajuda».`;
+}
+
+/** Configuració is not a tab: Mode veu can be switched on there, so it says where the person is and how to move on. */
+export function settingsScreen(): VoiceScreen {
+  return {
+    tab: 'avui', // not used: the screen has no options that change data
+    intro: 'Ets a Configuració: el recordatori diari, el mode veu i la privacitat.',
+    options: [],
+  };
 }
 
 /** Said when Mode veu resumes after a check-in it started: straight to the forecast, the core of the app. */
@@ -299,7 +308,7 @@ function cost({ cost: data, today }: VoiceData): VoiceScreen {
     tab: 'cost',
     intro:
       `${what} ${data.example ? "Ara mostra un exemple. " : ''}De la vostra butxaca, fins avui: ${euros(summary.outOfPocket)}. ` +
-      (waiting ? `Porteu ${summary.daysWaited} dies esperant l'ajut.` : `Vau esperar l'ajut ${summary.daysWaited} dies.`),
+      `${waitVsPlaCura(summary.daysWaited)}.`,
     options: [
       {
         label: 'saber on van els diners',

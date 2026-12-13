@@ -9,12 +9,12 @@
  * delivers the reminder at an approximate time. Alarm-clock delivery can show Android's alarm icon / "next alarm" in the
  * status bar.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
+import { EncryptedStorage } from '@/lib/encrypted-storage';
 import { DEFAULT_REMINDER, reminderTimes, type ReminderSettings } from '@/lib/reminder-times';
 
 export const REMINDERS_SUPPORTED = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -109,6 +109,8 @@ export type ReminderState = {
   update: (change: Partial<ReminderSettings>) => void;
   /** Opens the phone's settings for this app (when notifications are blocked). */
   openSettings: () => void;
+  /** Back to the default settings in memory, as after a fresh install (used when every saved datum is erased). */
+  reset: () => void;
 };
 
 export function useReminder(ready: boolean, today: string, todayDone: boolean): ReminderState {
@@ -122,7 +124,7 @@ export function useReminder(ready: boolean, today: string, todayDone: boolean): 
   useEffect(() => {
     if (!REMINDERS_SUPPORTED) return;
     let cancelled = false;
-    Promise.all([AsyncStorage.getItem(SETTINGS_KEY), AsyncStorage.getItem(ASKED_KEY)])
+    Promise.all([EncryptedStorage.getItem(SETTINGS_KEY), EncryptedStorage.getItem(ASKED_KEY)])
       .then(([raw, asked]) => {
         if (cancelled) return;
         if (raw) setSettings({ ...DEFAULT_REMINDER, ...JSON.parse(raw) });
@@ -146,7 +148,7 @@ export function useReminder(ready: boolean, today: string, todayDone: boolean): 
     let cancelled = false;
     permission(ask)
       .then(async (p) => {
-        if (ask) await AsyncStorage.setItem(ASKED_KEY, '1');
+        if (ask) await EncryptedStorage.setItem(ASKED_KEY, '1');
         const allowed = await exactAlarmAllowed();
         if (cancelled) return;
         setPerm(p);
@@ -165,7 +167,7 @@ export function useReminder(ready: boolean, today: string, todayDone: boolean): 
       const next = { ...settings, ...change };
       if (next.enabled) askNext.current = true;
       setSettings(next);
-      AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch((e) => console.warn('Could not save reminder', e));
+      EncryptedStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch((e) => console.warn('Could not save reminder', e));
     },
     [settings],
   );
@@ -180,8 +182,10 @@ export function useReminder(ready: boolean, today: string, todayDone: boolean): 
       .finally(() => setExactCheck((n) => n + 1));
   }, []);
 
+  const reset = useCallback(() => setSettings(DEFAULT_REMINDER), []);
+
   return useMemo(
-    () => ({ settings, permission: perm, exact, allowExact, update, openSettings }),
-    [settings, perm, exact, allowExact, update, openSettings],
+    () => ({ settings, permission: perm, exact, allowExact, update, openSettings, reset }),
+    [settings, perm, exact, allowExact, update, openSettings, reset],
   );
 }

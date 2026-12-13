@@ -13,10 +13,12 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
   type StyleProp,
@@ -27,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import type { Icon } from '@/data/factors';
-import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha } from '@/constants/theme';
+import { BottomTabInset, Colors, Ink, MaxContentWidth, Radius, Spacing, Tints, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 
 /* ------------------------------ Screen ------------------------------ */
 
@@ -52,41 +54,46 @@ export function Screen({
   accessory?: ReactNode;
   /** Button at the top left, above the title (e.g. `BackButton`). */
   leading?: ReactNode;
-  /** Button at the top right, above the title: the settings gear unless something else (or null) is given. */
+  /**
+   * Button at the top right, level with the title; it scrolls away with the page. The settings gear unless something
+   * else (or null) is given.
+   */
   trailing?: ReactNode;
   children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
   const [scrollLocked, setScrollLocked] = useState(false);
+  // Screens with a back button start higher: the same gap above the button as between the button and the title.
+  const contentTop = insets.top + (leading ? BACK_GAP : Spacing.xxl + Spacing.md);
   return (
-    <ScrollView
-      scrollEnabled={!scrollLocked}
-      showsVerticalScrollIndicator={false}
-      style={styles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[
-        styles.screenContent,
-        { paddingTop: insets.top + Spacing.xxl + Spacing.md, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
-      ]}>
-      <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
-      <View style={styles.inner}>
-        <View style={styles.header}>
-          <View style={styles.topBar}>
-            <View>{leading}</View>
-            <View>{trailing}</View>
+    <View style={styles.screen}>
+      <ScrollView
+        scrollEnabled={!scrollLocked}
+        showsVerticalScrollIndicator={false}
+        style={styles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          styles.screenContent,
+          { paddingTop: contentTop, paddingBottom: insets.bottom + BottomTabInset + Spacing.xxl },
+        ]}>
+        <HealthBackdrop height={insets.top + BACKDROP_HEIGHT} />
+        <View style={styles.inner}>
+          <View style={styles.header}>
+            {leading ? <View style={styles.topBar}>{leading}</View> : null}
+            {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
+            <View style={[styles.titleRow, trailing ? styles.titleRowWithButton : null]}>
+              <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
+                {title}
+              </Text>
+              {accessory}
+              {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+            </View>
+            {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
           </View>
-          {eyebrow ? <Text style={styles.eyebrow}>{eyebrow.toUpperCase()}</Text> : null}
-          <View style={styles.titleRow}>
-            <Text style={[Type.largeTitle, styles.title]} accessibilityRole="header">
-              {title}
-            </Text>
-            {accessory}
-          </View>
-          {subtitle ? <Text style={[Type.subheadline, styles.subtitle]}>{subtitle}</Text> : null}
+          <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
         </View>
-        <ScrollLockContext.Provider value={setScrollLocked}>{children}</ScrollLockContext.Provider>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -135,9 +142,9 @@ function HealthBackdrop({ height }: { height: number }) {
       <Svg width="100%" height="100%">
         <Defs>
           <LinearGradient id={hue} x1="0" y1="1" x2="1" y2="0">
-            <Stop offset="0" stopColor="#97DFC0" />
-            <Stop offset="0.5" stopColor="#8ED2D6" />
-            <Stop offset="1" stopColor="#8DB6F2" />
+            <Stop offset="0" stopColor={Colors.green} />
+            <Stop offset="0.5" stopColor={Colors.teal} />
+            <Stop offset="1" stopColor={Colors.blue} />
           </LinearGradient>
           <LinearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={Colors.background} stopOpacity={0} />
@@ -157,11 +164,14 @@ function HealthBackdrop({ height }: { height: number }) {
 export function Section({
   title,
   footer,
+  info,
   children,
   style,
 }: {
   title?: string;
   footer?: ReactNode;
+  /** Explanation behind an ⓘ button at the top right of the card (the section needs a title and a single Card). */
+  info?: string;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -171,7 +181,7 @@ export function Section({
   return (
     <View style={[styles.section, style]}>
       {title && !card ? <Text style={styles.sectionTitle}>{title.toUpperCase()}</Text> : null}
-      {card ? cloneElement(card, { title }) : children}
+      {card ? cloneElement(card, { title, info }) : children}
       {footer ? (
         typeof footer === 'string' ? (
           <Text style={styles.sectionFooter}>{footer}</Text>
@@ -183,16 +193,53 @@ export function Section({
   );
 }
 
-type CardProps = { children: ReactNode; style?: StyleProp<ViewStyle>; /** Shown inside the card, at the top. */ title?: string };
+type CardProps = {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  /** Shown inside the card, at the top. */
+  title?: string;
+  /** Explanation behind an ⓘ button at the right of the title. */
+  info?: string;
+};
 
-export function Card({ children, style, title }: CardProps) {
+export function Card({ children, style, title, info }: CardProps) {
   if (!title) return <View style={[styles.card, style]}>{children}</View>;
   // With a title, the card's own style (padding, gap…) applies to the content under it.
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>{title.toUpperCase()}</Text>
+      <View style={styles.cardTitleRow}>
+        <Text style={styles.cardTitle}>{title.toUpperCase()}</Text>
+        {info ? <InfoButton title={title} text={info} /> : null}
+      </View>
       <View style={style}>{children}</View>
     </View>
+  );
+}
+
+/** Round ⓘ button: opens a small pop-up with the explanation of a card. */
+export function InfoButton({ title, text }: { title: string; text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={10}
+        accessibilityRole="button"
+        accessibilityLabel={`Més informació: ${title}`}
+        style={({ pressed }) => [styles.infoButton, pressed && { opacity: 0.5 }]}>
+        <SFIcon icon={{ ios: 'info.circle', android: 'info', web: 'info' }} size={20} color={Colors.secondaryLabel} />
+      </Pressable>
+      <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+        <Pressable style={styles.infoBackdrop} onPress={() => setOpen(false)} accessibilityLabel="Tanca">
+          {/* Taps on the box itself don't close it. */}
+          <Pressable style={styles.infoBox} onPress={() => {}} accessible={false}>
+            <Text style={Type.headline}>{title}</Text>
+            <Text style={[Type.subheadline, { color: Colors.label }]}>{text}</Text>
+            <Button title="D'acord" variant="tinted" onPress={() => setOpen(false)} style={styles.infoClose} />
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </>
   );
 }
 
@@ -290,6 +337,31 @@ export function Row({
   );
 }
 
+/** On/off switch with the same look everywhere (green when on, white thumb on Android and web). */
+export function Toggle({
+  value,
+  onChange,
+  disabled,
+  label,
+}: {
+  value: boolean;
+  onChange?: (v: boolean) => void;
+  disabled?: boolean;
+  label?: string;
+}) {
+  return (
+    <Switch
+      value={value}
+      disabled={disabled}
+      onValueChange={onChange}
+      accessibilityLabel={label}
+      trackColor={{ true: Colors.green, false: '#E9E9EA' }}
+      thumbColor={Platform.OS === 'android' ? '#FFFFFF' : undefined}
+      {...(Platform.OS === 'web' ? { activeThumbColor: '#FFFFFF' } : {})}
+    />
+  );
+}
+
 /* ------------------------------ Buttons ------------------------------ */
 
 export function Button({
@@ -334,7 +406,7 @@ export function Button({
         style={[
           Type.headline,
           { color: disabled ? Colors.secondaryLabel : palette.fg },
-          variant === 'plain' && { fontWeight: '400' },
+          variant === 'plain' && { ...weight('400') },
         ]}>
         {title}
       </Text>
@@ -347,14 +419,14 @@ export function Button({
 export function Badge({ label, color = Colors.orange, tint }: { label: string; color?: string; tint?: string }) {
   return (
     <View style={[styles.badge, { backgroundColor: tint ?? withAlpha(color, 0.35) }]}>
-      <Text style={[Type.caption1, { color: inkOf(color), fontWeight: '600' }]}>{label}</Text>
+      <Text style={[Type.caption1, { color: inkOf(color), ...weight('600') }]}>{label}</Text>
     </View>
   );
 }
 
 /** Marks screens that show the simulated demo patient. */
 export function ExampleDataBadge() {
-  return <Badge label="Dades d'exemple" color={Ink.orange} tint={Tints.yellow} />;
+  return <Badge label="Dades d'exemple" color={Colors.teal} />;
 }
 
 /* ----------------------------- Text helpers ----------------------------- */
@@ -387,6 +459,12 @@ export function Bar({
   );
 }
 
+/** Space above the back button (from the top of the screen) and between it and the title. */
+const BACK_GAP = Spacing.lg;
+
+/** Height of the floating buttons (gear, back): the same as the tab bar's bubble. */
+const BUBBLE_SIZE = 44;
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Colors.background },
   screenContent: { paddingHorizontal: Spacing.lg, alignItems: 'center' },
@@ -394,10 +472,10 @@ const styles = StyleSheet.create({
   // Every box on a screen is a direct child here, so they are all the same distance apart.
   inner: { width: '100%', maxWidth: MaxContentWidth, gap: Spacing.lg },
   header: { marginBottom: Spacing.sm, paddingHorizontal: Spacing.xs },
-  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: Spacing.xs },
+  topBar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginBottom: BACK_GAP },
   // Same look as the floating tab bar (app-tabs.tsx): white, translucent with a blur on web, hairline border, soft shadow.
   bubble: {
-    height: 44,
+    height: BUBBLE_SIZE,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -413,10 +491,13 @@ const styles = StyleSheet.create({
     cursor: 'pointer',
     ...(Platform.OS === 'web' ? { backdropFilter: 'saturate(180%) blur(20px)' } : null),
   },
-  bubbleRound: { width: 44 },
+  bubbleRound: { width: BUBBLE_SIZE },
   bubblePill: { gap: 4, paddingLeft: 12, paddingRight: 16 },
-  eyebrow: { ...Type.footnote, fontWeight: '600', color: Colors.secondaryLabel, letterSpacing: 0.2 },
+  eyebrow: { ...Type.footnote, ...weight('600'), color: Colors.secondaryLabel, letterSpacing: 0.2 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
+  titleRowWithButton: { minHeight: BUBBLE_SIZE },
+  // The top-right button, pushed to the right end of the title row.
+  trailing: { marginLeft: 'auto' },
   title: { flexShrink: 1 },
   subtitle: { color: Colors.secondaryLabel, marginTop: 2 },
   section: {},
@@ -434,15 +515,40 @@ const styles = StyleSheet.create({
   },
   sectionFooterView: { marginTop: 7, paddingHorizontal: Spacing.lg },
   card: { backgroundColor: Colors.card, borderRadius: Radius.card, overflow: 'hidden' },
-  cardTitle: {
-    ...Type.subheadline,
-    fontWeight: '700',
-    color: Colors.label,
-    letterSpacing: 0.3,
-    paddingHorizontal: Spacing.lg,
+  cardTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingLeft: Spacing.lg,
+    paddingRight: Spacing.md,
     paddingTop: Spacing.md,
     paddingBottom: 2,
   },
+  cardTitle: {
+    ...Type.subheadline,
+    ...weight('700'),
+    color: Colors.label,
+    letterSpacing: 0.3,
+    flex: 1,
+  },
+  infoButton: { cursor: 'pointer' },
+  infoBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: Spacing.xl,
+  },
+  infoBox: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: Colors.card,
+    borderRadius: Radius.card,
+    padding: Spacing.lg,
+    gap: Spacing.sm,
+    cursor: 'auto',
+  },
+  infoClose: { marginTop: Spacing.sm, minHeight: 44 },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: Colors.separator },
   iconTile: { alignItems: 'center', justifyContent: 'center' },
   row: {

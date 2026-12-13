@@ -13,3 +13,10 @@ data/external/
 # Secrets
 .env
 kaggle.json
+
+# Papers under publisher copyright stay out of the public repo: cite them by DOI in docs/.
+1-s2.0-*.pdf
+
+# Personal Claude Code settings (each teammate's own)
+.claude/launch.json
+.claude/settings.local.json

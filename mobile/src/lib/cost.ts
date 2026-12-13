@@ -6,6 +6,7 @@
 import { Pastel } from '@/constants/palette';
 import type { Icon } from '@/data/factors';
 import { addDays, addMonths, dayKey, daysBetween, parseDayKey, startOfDay } from '@/lib/dates';
+import { formatNumber } from '@/lib/format';
 
 export type ExpenseCategory = 'fisio' | 'transport' | 'material' | 'cura' | 'altres';
 export type Recurrence = 'none' | 'weekly' | 'monthly';
@@ -46,22 +47,22 @@ export const CATEGORY_INFO: Record<
 > = {
   fisio: {
     label: 'Fisioteràpia i entrenament',
-    color: Pastel.teal,
+    color: Pastel.blue,
     icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
   },
   transport: {
     label: 'Desplaçaments',
-    color: Pastel.blue,
+    color: Pastel.indigo,
     icon: { ios: 'car.fill', android: 'directions_car', web: 'directions_car' },
   },
   material: {
     label: 'Adaptacions i material',
-    color: Pastel.purple,
+    color: Pastel.green,
     icon: { ios: 'wrench.and.screwdriver.fill', android: 'build', web: 'build' },
   },
   cura: {
     label: 'Cura i assistència',
-    color: Pastel.pink,
+    color: Pastel.teal,
     icon: { ios: 'heart.fill', android: 'favorite', web: 'favorite' },
   },
   altres: {
@@ -97,6 +98,20 @@ export function occurrencesInRange(expense: Expense, from: Date, to: Date): numb
     i += 1;
   }
   return count;
+}
+
+/**
+ * Pla CURA (Generalitat, 2026): target time from application to dependency benefit, in days. Source: the challenge proposal
+ * (slide 7) and docs/04-hidden-cost.md §1.
+ */
+export const PLA_CURA_TARGET_DAYS = 60;
+
+/** "480 dies d'espera (8 vegades més que el Pla Cura)": the wait compared with the Pla CURA target, for Cost and Mode veu. */
+export function waitVsPlaCura(daysWaited: number): string {
+  const days = `${formatNumber(daysWaited)} ${daysWaited === 1 ? 'dia' : 'dies'} d'espera`;
+  if (daysWaited <= PLA_CURA_TARGET_DAYS) return `${days} (dins del termini del Pla Cura)`;
+  const times = Math.round((daysWaited / PLA_CURA_TARGET_DAYS) * 10) / 10;
+  return `${days} (${formatNumber(times, times % 1 ? 1 : 0)} vegades més que el Pla Cura)`;
 }
 
 export type CostSummary = {

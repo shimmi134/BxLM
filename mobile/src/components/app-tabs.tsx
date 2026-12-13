@@ -12,7 +12,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View, type LayoutChang
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SFIcon } from '@/components/ui';
-import { Colors, Fonts, Ink, MaxContentWidth } from '@/constants/theme';
+import { Colors, Fonts, Ink, MaxContentWidth, weight } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 
 const TABS: { name: string; href: '/' | '/dema' | '/desencadenants' | '/cost'; label: string; icon: Icon }[] = [
@@ -116,7 +116,7 @@ function TabButton({ icon, label, isFocused, onPress, ...props }: TabButtonProps
       accessibilityState={{ selected: isFocused }}
       style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
       <SFIcon icon={icon} size={22} color={color} />
-      <Text style={[styles.tabLabel, { color }, isFocused && { fontWeight: '600' }]} numberOfLines={1}>
+      <Text style={[styles.tabLabel, { color }, isFocused && { ...weight('600') }]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -161,5 +161,5 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     backgroundColor: 'rgba(120, 120, 128, 0.16)',
   },
-  tabLabel: { fontFamily: Fonts.sans, fontSize: 10, fontWeight: '500', letterSpacing: 0.1 },
+  tabLabel: { fontFamily: Fonts.sans, fontSize: 10, ...weight('500'), letterSpacing: 0.1 },
 });

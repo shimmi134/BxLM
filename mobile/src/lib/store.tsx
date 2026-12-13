@@ -1,19 +1,20 @@
 /**
- * App state kept on the device only (AsyncStorage): daily check-ins, the daily temperatures the model learns from,
+ * App state kept on the device only, encrypted (`encrypted-storage.ts`): daily check-ins, the daily temperatures the model learns from,
  * the daily summaries read from Health Connect (Android, if turned on), the reminder settings, the hidden-cost log, whether
  * the simulated demo patient is shown, and the person's consent. Nothing is sent to any server in this prototype except the
  * coarse location for the weather, and only after consent.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
 import { buildDemoPatient } from '@/data/demo-patient';
 import { EMPTY_COST_DATA, type CostData } from '@/lib/cost';
 import { dayKey } from '@/lib/dates';
+import { EncryptedStorage } from '@/lib/encrypted-storage';
 import { useHealthConnect, type HealthState } from '@/lib/health/use-health';
 import type { WatchSuggestion } from '@/lib/health/watch-form';
 import { useReminder, type ReminderState } from '@/lib/reminders';
+import { clearSharedFiles } from '@/lib/share-file';
 import type { DayWeather } from '@/lib/risk-model';
 import { useTomorrowWeather, type WeatherState } from '@/lib/weather';
 
@@ -27,6 +28,10 @@ export type Consent = {
   clinicalTeam: boolean;
   research: boolean;
   costStats: boolean;
+  /** Version of the privacy notice accepted (`PRIVACY_POLICY_VERSION`); missing in consents saved before it existed. */
+  policyVersion?: string;
+  /** The exact text the person accepted, with their choices (GDPR Art. 7.1: being able to show what was consented to). */
+  acceptedText?: string;
 };
 
 export type CheckIn = {
@@ -78,15 +83,20 @@ export type AppData = {
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
   demo: boolean;
   setDemo: (on: boolean) => void;
-  submitCheckIn: (values: Omit<CheckIn, 'date' | 'submittedAt'>) => Promise<boolean>;
-  /** Development helper: removes today's check-in so the form can be tested again. */
-  resetTodayCheckIn: () => Promise<void>;
+  /** Saves today's check-in. One per day: it is refused if today's exists, unless `edit` (the person changing their answers). */
+  submitCheckIn: (values: Omit<CheckIn, 'date' | 'submittedAt'>, options?: { edit?: boolean }) => Promise<boolean>;
   cost: CostData;
   updateCost: (updater: (prev: CostData) => CostData) => void;
   /** Null until the person accepts on first launch; nothing (not even the weather request) happens before. */
   consent: Consent | null;
   saveConsent: (consent: Consent) => void;
+  /**
+   * Right to erasure (GDPR Art. 17): deletes everything the app saved on this device (check-ins, expenses, temperatures,
+   * consent, watch data, settings) and goes back to the first-launch consent screen. Cannot be undone.
+   */
+  eraseAllData: () => Promise<void>;
 };
+
 
 const AppDataContext = createContext<AppData | null>(null);
 
@@ -105,11 +115,11 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const [rawCheckIns, rawCost, rawWeather, rawDemo, rawConsent] = await Promise.all([
-          AsyncStorage.getItem(CHECKINS_KEY),
-          AsyncStorage.getItem(COST_KEY),
-          AsyncStorage.getItem(WEATHER_KEY),
-          AsyncStorage.getItem(DEMO_KEY),
-          AsyncStorage.getItem(CONSENT_KEY),
+          EncryptedStorage.getItem(CHECKINS_KEY),
+          EncryptedStorage.getItem(COST_KEY),
+          EncryptedStorage.getItem(WEATHER_KEY),
+          EncryptedStorage.getItem(DEMO_KEY),
+          EncryptedStorage.getItem(CONSENT_KEY),
         ]);
         if (cancelled) return;
         if (rawCheckIns) setCheckIns(JSON.parse(rawCheckIns));
@@ -142,31 +152,23 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const submitCheckIn = useCallback<AppData['submitCheckIn']>(
-    async (values) => {
+    async (values, options) => {
       const date = dayKey();
-      if (checkIns[date]) return false; // Only one check-in per day.
+      if (checkIns[date] && !options?.edit) return false; // Only one check-in per day; it can be changed, not repeated.
       const entry: CheckIn = { ...values, date, submittedAt: new Date().toISOString() };
       const next = { ...checkIns, [date]: entry };
       setCheckIns(next);
       setToday(date);
-      await AsyncStorage.setItem(CHECKINS_KEY, JSON.stringify(next));
+      await EncryptedStorage.setItem(CHECKINS_KEY, JSON.stringify(next));
       return true;
     },
     [checkIns],
   );
 
-  const resetTodayCheckIn = useCallback(async () => {
-    const date = dayKey();
-    const next = { ...checkIns };
-    delete next[date];
-    setCheckIns(next);
-    await AsyncStorage.setItem(CHECKINS_KEY, JSON.stringify(next));
-  }, [checkIns]);
-
   const updateCost = useCallback<AppData['updateCost']>((updater) => {
     setCost((prev) => {
       const next = updater(prev);
-      AsyncStorage.setItem(COST_KEY, JSON.stringify(next)).catch((error) =>
+      EncryptedStorage.setItem(COST_KEY, JSON.stringify(next)).catch((error) =>
         console.warn('Could not save cost data', error),
       );
       return next;
@@ -176,8 +178,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Merges new days into the saved log. Reads what is stored first, so it is safe even if it runs before the initial load.
   const recordWeather = useCallback<AppData['recordWeather']>((days) => {
     setOwnWeather((prev) => ({ ...prev, ...days }));
-    AsyncStorage.getItem(WEATHER_KEY)
-      .then((raw) => AsyncStorage.setItem(WEATHER_KEY, JSON.stringify({ ...(raw ? JSON.parse(raw) : {}), ...days })))
+    EncryptedStorage.getItem(WEATHER_KEY)
+      .then((raw) => EncryptedStorage.setItem(WEATHER_KEY, JSON.stringify({ ...(raw ? JSON.parse(raw) : {}), ...days })))
       .catch((error) => console.warn('Could not save weather', error));
   }, []);
 
@@ -188,12 +190,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const saveConsent = useCallback<AppData['saveConsent']>((next) => {
     setConsent(next);
-    AsyncStorage.setItem(CONSENT_KEY, JSON.stringify(next)).catch((error) => console.warn('Could not save consent', error));
+    EncryptedStorage.setItem(CONSENT_KEY, JSON.stringify(next)).catch((error) => console.warn('Could not save consent', error));
   }, []);
 
   const setDemo = useCallback<AppData['setDemo']>((on) => {
     setDemoState(on);
-    AsyncStorage.setItem(DEMO_KEY, on ? '1' : '0').catch((error) => console.warn('Could not save demo flag', error));
+    EncryptedStorage.setItem(DEMO_KEY, on ? '1' : '0').catch((error) => console.warn('Could not save demo flag', error));
   }, []);
 
   // The simulated patient is regenerated for "today", never saved; the person's own entries always win.
@@ -213,6 +215,20 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   // Reminders skip a day once its check-in is sent.
   const reminder = useReminder(ready, today, !!checkIns[today]);
 
+  const { disconnect: disconnectHealth } = health;
+  const { reset: resetReminder } = reminder;
+  const eraseAllData = useCallback<AppData['eraseAllData']>(async () => {
+    await disconnectHealth(); // clears the watch data kept in memory too
+    resetReminder();
+    await EncryptedStorage.eraseAll(); // every saved value and the encryption key
+    clearSharedFiles(); // the last "Exporta les meves dades" file, if any
+    setCheckIns({});
+    setCost(EMPTY_COST_DATA);
+    setOwnWeather({});
+    setDemoState(false);
+    setConsent(null); // back to the first-launch screens
+  }, [disconnectHealth, resetReminder]);
+
   const value = useMemo<AppData>(
     () => ({
       ready,
@@ -220,7 +236,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       checkIns: effectiveCheckIns,
       todayCheckIn: checkIns[today],
       submitCheckIn,
-      resetTodayCheckIn,
       weatherLog,
       weather,
       recordWeather,
@@ -232,6 +247,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       updateCost,
       consent,
       saveConsent,
+      eraseAllData,
     }),
     [
       ready,
@@ -239,7 +255,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       effectiveCheckIns,
       checkIns,
       submitCheckIn,
-      resetTodayCheckIn,
       weatherLog,
       weather,
       recordWeather,
@@ -251,6 +266,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       updateCost,
       consent,
       saveConsent,
+      eraseAllData,
     ],
   );
 

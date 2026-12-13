@@ -3,19 +3,17 @@
  * day. A "yes" means a possible relapse: no forecast for tomorrow, the model does not learn from it, and the person is sent
  * to the clinical team (scope rule of the challenge). On Android, the "Dades del rellotge" card connects Health Connect: the
  * watch then suggests the sleep answer (our sleep score) and the activity answer (exertion from heart rate or workouts); the
- * person can change them. The daily reminder is set in Configuració (gear at the top right).
+ * person can change them. The daily reminder, "Mode veu" and privacy are in Configuració (gear at the top right).
  */
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ConsentSheet } from '@/components/consent-sheet';
 import { HealthCard } from '@/components/health-card';
 import { ScaleQuestion, SegmentedBar } from '@/components/scale-question';
 import { RelapseAlert } from '@/components/relapse-alert';
 import { VoiceCheckIn } from '@/components/voice-check-in';
-import { VoiceModeSetting } from '@/components/voice-mode-setting';
-import { Button, Card, IconTile, Row, Screen, Section, Separator, SFIcon } from '@/components/ui';
+import { Button, Card, IconTile, Screen, Section, Separator, SFIcon } from '@/components/ui';
 import { Colors, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
 import type { Icon } from '@/data/factors';
 import { formatTime, timeUntilTomorrow } from '@/lib/dates';
@@ -42,7 +40,7 @@ const QUESTIONS: {
     question: 'Com de cansat/da et sents avui?',
     low: 'Gens',
     high: 'Esgotat/da',
-    color: Colors.orange,
+    color: Colors.blue,
     icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
   },
   {
@@ -51,7 +49,7 @@ const QUESTIONS: {
     question: "Quin nivell d'estrès has tingut avui?",
     low: 'Gens',
     high: 'Molt alt',
-    color: Colors.purple,
+    color: Colors.teal,
     icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
   },
   {
@@ -75,8 +73,10 @@ const QUESTIONS: {
 ];
 
 export default function TodayScreen() {
-  const { ready, today, todayCheckIn, consent, saveConsent } = useAppData();
-  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const { ready, today, todayCheckIn } = useAppData();
+  // The day whose check-in is being changed (the form opens again with its answers); null = not editing.
+  const [editingDay, setEditingDay] = useState<string | null>(null);
+  const editing = !!todayCheckIn && editingDay === today;
 
   if (!ready) {
     return (
@@ -88,31 +88,16 @@ export default function TodayScreen() {
 
   return (
     <Screen title="Avui">
-      {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
-      <HealthCard />
-      <VoiceModeSetting />
-      <Section title="Privacitat">
-        <Card>
-          <Row
-            icon={{ ios: 'lock.fill', android: 'lock', web: 'lock' }}
-            iconColor={Colors.indigo}
-            title="Les teves dades i què comparteixes"
-            chevron
-            onPress={() => setPrivacyOpen(true)}
-          />
-        </Card>
-      </Section>
-      {privacyOpen ? (
-        <ConsentSheet
-          visible
-          initial={consent}
-          onClose={() => setPrivacyOpen(false)}
-          onSave={(next) => {
-            saveConsent(next);
-            setPrivacyOpen(false);
-          }}
+      {todayCheckIn && !editing ? (
+        <DoneView checkIn={todayCheckIn} onEdit={() => setEditingDay(today)} />
+      ) : (
+        <CheckInForm
+          key={`${today}-${editing}`}
+          initial={editing ? todayCheckIn : undefined}
+          onDone={() => setEditingDay(null)}
         />
-      ) : null}
+      )}
+      <HealthCard />
     </Screen>
   );
 }
@@ -130,12 +115,12 @@ function watchHint(field: Field, suggestion: WatchSuggestion): string | undefine
         ? 'entrenaments intensos registrats'
         : `${a.vigorousMin} min intensos + ${a.veryHardMin} molt intensos`;
     const what = a.load ? `${a.load} min d’esforç dur${a.partial ? ' fins ara' : ''} (${detail})` : `cap esforç dur${a.partial ? ' fins ara' : ''}`;
-    return `Del rellotge: ${what}. Caminar no compta. Ho pots canviar.`;
+    return `Del rellotge: ${what}. Ho pots canviar.`;
   }
   return undefined;
 }
 
-function CheckInForm() {
+function CheckInForm({ initial, onDone }: { /** Today's check-in, when it is being changed. */ initial?: CheckIn; onDone: () => void }) {
   const { submitCheckIn, health, today } = useAppData();
   // What the watch suggests for sleep and activity (only with Health Connect on). It fills in those questions until the
   // person moves the slider; the person's answer is what is saved.
@@ -144,17 +129,17 @@ function CheckInForm() {
     [health.enabled, health.log, today, health.age],
   );
   const [touched, setTouched] = useState<Record<Field, number | null>>({
-    fatigue: null,
-    stress: null,
-    sleep: null,
-    activity: null,
+    fatigue: initial?.fatigue ?? null,
+    stress: initial?.stress ?? null,
+    sleep: initial?.sleep ?? null,
+    activity: initial?.activity ?? null,
   });
   const suggested = (field: Field) =>
     field === 'sleep' ? suggestion.sleep?.value : field === 'activity' ? suggestion.activity?.value : undefined;
   const values = Object.fromEntries(
     QUESTIONS.map((q) => [q.field, touched[q.field] ?? suggested(q.field) ?? null]),
   ) as Record<Field, number | null>;
-  const [relapse, setRelapse] = useState<boolean | null>(null);
+  const [relapse, setRelapse] = useState<boolean | null>(initial ? !!initial.relapseSymptoms : null);
   const [sending, setSending] = useState(false);
   const missing = Object.values(values).filter((v) => v === null).length + (relapse === null ? 1 : 0);
 
@@ -162,16 +147,20 @@ function CheckInForm() {
     if (sending) return false;
     setSending(true);
     const accepted = (['sleep', 'activity'] as const).filter((f) => suggested(f) !== undefined && answers[f] === suggested(f));
-    const ok = await submitCheckIn({
-      ...answers,
-      relapseSymptoms,
-      source,
-      ...(suggestion.sleep || suggestion.activity ? { watch: { ...suggestion, accepted } } : {}),
-    });
+    const ok = await submitCheckIn(
+      {
+        ...answers,
+        relapseSymptoms,
+        source,
+        ...(suggestion.sleep || suggestion.activity ? { watch: { ...suggestion, accepted } } : {}),
+      },
+      { edit: !!initial },
+    );
     if (ok && Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     setSending(false);
+    if (ok) onDone();
     return ok;
   };
 
@@ -192,13 +181,7 @@ function CheckInForm() {
         onSubmit={(answers, relapseSymptoms) => save(answers, relapseSymptoms, 'voice')}
       />
 
-      <Section
-        title="Com et trobes avui?"
-        footer={
-          suggestion.sleep || suggestion.activity
-            ? 'El rellotge ha omplert el que ha pogut mesurar: revisa-ho i mou les barres que calgui. Només pots enviar un registre al dia.'
-            : 'Mou cada barra de 0 a 10. Només pots enviar un registre al dia.'
-        }>
+      <Section title="Com et trobes avui?">
         <Card>
           {QUESTIONS.map((q, i) => (
             <View key={q.field}>
@@ -221,7 +204,7 @@ function CheckInForm() {
 
       <Section
         title="Símptomes de brot"
-        footer="Un brot no es pot predir: si respons que sí, demà no farem la previsió i et recomanarem parlar amb el teu equip clínic.">
+        info="Un brot no es pot predir: si respons que sí, demà no farem la previsió i et recomanarem parlar amb el teu equip clínic.">
         <Card style={styles.relapseCard}>
           <View style={styles.relapseHeader}>
             <IconTile icon={RELAPSE_ICON} color={Colors.red} />
@@ -251,17 +234,17 @@ function CheckInForm() {
 
       <View style={styles.submit}>
         <Button
-          title={sending ? 'Enviant…' : "Envia el registre d'avui"}
+          title={sending ? 'Enviant…' : initial ? 'Desa els canvis' : "Envia el registre d'avui"}
           onPress={submit}
           disabled={missing > 0 || sending}
         />
+        {initial ? <Button title="Cancel·la" variant="plain" onPress={onDone} /> : null}
       </View>
     </>
   );
 }
 
-function DoneView({ checkIn }: { checkIn: CheckIn }) {
-  const { resetTodayCheckIn } = useAppData();
+function DoneView({ checkIn, onEdit }: { checkIn: CheckIn; onEdit: () => void }) {
   const [, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 30_000);
@@ -315,13 +298,12 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
         </Card>
       </Section>
 
-      {__DEV__ ? (
-        <Button
-          variant="plain"
-          title="Esborra el registre d'avui (només en desenvolupament)"
-          onPress={resetTodayCheckIn}
-        />
-      ) : null}
+      <Button
+        title="Modifica el registre"
+        variant="tinted"
+        icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+        onPress={onEdit}
+      />
     </>
   );
 }

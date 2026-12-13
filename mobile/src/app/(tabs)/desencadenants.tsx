@@ -10,7 +10,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 
 import { SlidingSegmented } from '@/components/sliding-segmented';
 import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
+import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 import {
   FACTOR_TIPS,
   FATIGUE_BAR_COLOR,
@@ -115,7 +115,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Com t'afecta cada factor"
-        footer="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Toca un factor per veure com ha canviat. Els consells són orientatius.">
+        info="Els punts indiquen quant sol pujar la teva fatiga quan hi ha aquest factor, comparat amb un dia normal per a tu. L'app ho aprèn dels teus registres i ho afina amb cada dia nou. Toca un factor per veure com ha canviat. Els consells són orientatius.">
         <Card>
           {factors.map((f, i) => (
             <View key={f.id}>
@@ -133,7 +133,7 @@ export default function TriggersScreen() {
 
       <Section
         title="Dies de fatiga alta"
-        footer={`Aquí tens els dies en què vas estar més cansat/da: ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts per sobre del que és normal per a tu. En vermell, el que aquell dia (o el dia abans) et podria haver afectat. Un dia de fatiga alta no vol dir que tinguis un brot, però si tens símptomes nous o que et duren més de 24 hores, parla amb el teu equip clínic.`}>
+        info={`Aquí tens els dies en què vas estar més cansat/da: ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts per sobre del que és normal per a tu. En vermell, el que aquell dia (o el dia abans) et podria haver afectat. Un dia de fatiga alta no vol dir que tinguis un brot, però si tens símptomes nous o que et duren més de 24 hores, parla amb el teu equip clínic.`}>
         <Card>
           {report.episodes.map((e, i) => (
             <View key={e.date.toISOString()}>
@@ -157,7 +157,7 @@ export default function TriggersScreen() {
       {report.relapseDays.length ? (
         <Section
           title="Possibles brots"
-          footer={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
+          info={`Dies en què vas indicar símptomes nous o de més de 24 hores. Un brot no és un pseudobrot: aquests dies i la recuperació (fins a ${RELAPSE_RECOVERY_DAYS} dies, menys si la fatiga torna abans al nivell d'abans del brot) no compten com a fatiga alta i l'app no n'aprèn. Comenta'ls amb el teu equip clínic.`}>
           <Card>
             {report.relapseDays.map((d, i) => (
               <View key={d.toISOString()}>
@@ -342,7 +342,7 @@ function Condition({ label, value, flagged }: { label: string; value: string; fl
   return (
     <View style={styles.condition}>
       <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>{label}</Text>
-      <Text style={[Type.subheadline, { fontWeight: '600', fontVariant: ['tabular-nums'] }, flagged && { color: Ink.red }]}>
+      <Text style={[Type.subheadline, { ...weight('600'), fontVariant: ['tabular-nums'] }, flagged && { color: Ink.red }]}>
         {value}
       </Text>
     </View>
@@ -430,19 +430,19 @@ const styles = StyleSheet.create({
   demoCard: { padding: Spacing.lg, gap: Spacing.sm },
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
-  kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, ...weight('700'), fontVariant: ['tabular-nums'] },
   emptyEpisodes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   factor: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   factorIcon: { width: 26, alignItems: 'center' },
   trend: { paddingLeft: 54, paddingRight: Spacing.lg, paddingBottom: Spacing.md },
   factorRight: { alignItems: 'flex-end', gap: 3 },
   strengthTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
-  strengthText: { ...Type.caption1, fontWeight: '600' },
+  strengthText: { ...Type.caption1, ...weight('600') },
   points: { ...Type.caption2, color: Colors.secondaryLabel, fontVariant: ['tabular-nums'] },
   episode: { paddingHorizontal: Spacing.lg, paddingVertical: 14, gap: Spacing.sm },
   episodeTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   fatiguePill: { backgroundColor: Colors.red, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
-  fatiguePillText: { ...Type.subheadline, color: Ink.red, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  fatiguePillText: { ...Type.subheadline, color: Ink.red, ...weight('700'), fontVariant: ['tabular-nums'] },
   conditions: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.sm },
   condition: { width: '33.333%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

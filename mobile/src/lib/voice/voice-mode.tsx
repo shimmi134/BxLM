@@ -1,6 +1,6 @@
 /**
  * "Mode veu": use the whole app by voice (docs/09-voice-capture.md §10). Started by saying "Mode veu" (opt-in, listened
- * for on the phone with Vosk, offline: wake.ts) or with the button on Avui. In Mode veu the app says which screen you are
+ * for on the phone with Vosk, offline: wake.ts) or with the button in Configuració. In Mode veu the app says which screen you are
  * on, what it shows and what you can do; you answer by voice to change tab, hear an option or do the check-in
  * (session.ts, screens.ts, commands.ts).
  *
@@ -8,20 +8,23 @@
  * runs (`setVoiceBusy`), while the app is in the background, and before the person has accepted the consent screen.
  * After a check-in started from Mode veu, Mode veu carries on.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { EncryptedStorage } from '@/lib/encrypted-storage';
 import { useAppData } from '@/lib/store';
 import { COMMAND_WORDS } from '@/lib/voice/commands';
-import { VOICE_LANG } from '@/lib/voice/dialogue';
-import { buildScreen, TAB_HREF, tabOfPath } from '@/lib/voice/screens';
+import { FATAL_MESSAGES, VOICE_LANG } from '@/lib/voice/dialogue';
+import { buildScreen, settingsScreen, TAB_HREF, tabOfPath } from '@/lib/voice/screens';
 import { runVoiceSession, type SessionStart } from '@/lib/voice/session';
 import { listenOnce, requestVoicePermission, say, skipSpeaking, stopVoice } from '@/lib/voice/speech';
 import { isWakeAvailable, startWake } from '@/lib/voice/wake';
 
 const SETTING_KEY = 'bxlm.voiceMode.v1';
+
+/** The path is one of the four tabs (not Configuració). */
+const onTab = (pathname: string) => (Object.values(TAB_HREF) as string[]).includes(pathname);
 
 export type WakeStatus = 'off' | 'starting' | 'listening' | 'error';
 export type ModePhase = 'speaking' | 'listening' | null;
@@ -41,6 +44,9 @@ type VoiceMode = {
   /** What Mode veu is saying, and what it heard. */
   modePrompt: string;
   modeHeard: string;
+  /** Why Mode veu could not run (no microphone, no speech recognition…), kept on screen after it stops. */
+  modeNotice: string | null;
+  dismissNotice: () => void;
   startMode: () => void;
   stopMode: () => void;
   /** Cuts what Mode veu is saying and listens at once. */
@@ -74,6 +80,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
   const [modePhase, setModePhase] = useState<ModePhase>(null);
   const [modePrompt, setModePrompt] = useState('');
   const [modeHeard, setModeHeard] = useState('');
+  const [modeNotice, setModeNotice] = useState<string | null>(null);
 
   // The session reads the latest data and screen through refs, so it always describes what is on screen now.
   const dataRef = useRef(appData);
@@ -90,7 +97,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
     isWakeAvailable()
       .then(setWakeAvailable, () => setWakeAvailable(false))
       .finally(() => setWakeChecked(true));
-    AsyncStorage.getItem(SETTING_KEY).then(
+    EncryptedStorage.getItem(SETTING_KEY).then(
       (v) => setWakeEnabledState(v === 'on'),
       () => {},
     );
@@ -101,7 +108,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
   const setWakeEnabled = useCallback((on: boolean) => {
     setWakeEnabledState(on);
     setWakeError(null);
-    AsyncStorage.setItem(SETTING_KEY, on ? 'on' : 'off').catch(() => {});
+    EncryptedStorage.setItem(SETTING_KEY, on ? 'on' : 'off').catch(() => {});
   }, []);
 
   const runMode = useCallback(async (start: SessionStart) => {
@@ -109,14 +116,25 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
     const check = () => {
       if (runId.current !== id) throw new Stopped();
     };
-    setModeActive(true);
     setModeHeard('');
+    setModeNotice(null);
+    // Permission first, before anything shows: the system asks if needed, then one pop-up only, either the Mode veu bar
+    // (allowed) or the notice saying why it can't start (refused).
+    const permission = await requestVoicePermission();
+    if (runId.current !== id) return;
+    if (permission !== 'granted') {
+      const notice =
+        permission === 'unavailable'
+          ? (FATAL_MESSAGES.unavailable as string)
+          : 'Cal permís per fer servir el micròfon. Pots donar-lo a la configuració del mòbil o del navegador.';
+      setModeNotice(notice);
+      say(notice, VOICE_LANG).catch(() => {});
+      return;
+    }
+    setModeActive(true);
+    // A listening error that stops the session: shown once it has ended, so the bar doesn't just vanish.
+    let fatal: string | null = null;
     try {
-      if (!(await requestVoicePermission())) {
-        await say('Cal permís per fer servir el micròfon.', VOICE_LANG);
-        return;
-      }
-      check();
       const end = await runVoiceSession(
         {
           speak: async (text) => {
@@ -139,11 +157,13 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
             });
             check();
             if (result.ok) setModeHeard(result.alternatives[0] ?? '');
+            else fatal = FATAL_MESSAGES[result.error] ?? null;
             return result;
           },
           currentTab: () => tabOfPath(pathRef.current),
           goTo: (tab) => router.navigate(TAB_HREF[tab]),
-          screen: (tab) => buildScreen(tab, dataRef.current),
+          // Outside the tabs (Configuració) the person hears where they really are, not the tab behind it.
+          screen: (tab) => (onTab(pathRef.current) ? buildScreen(tab, dataRef.current) : settingsScreen()),
         },
         start,
       );
@@ -157,6 +177,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
       if (runId.current === id) {
         setModeActive(false);
         setModePhase(null);
+        if (fatal) setModeNotice(fatal);
       }
     }
   }, []);
@@ -166,12 +187,15 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
     runMode('start');
   }, [runMode]);
 
+  const dismissNotice = useCallback(() => setModeNotice(null), []);
+
   const stopMode = useCallback(() => {
     runId.current++;
     resumeAfterCheckIn.current = false;
     stopVoice();
     setModeActive(false);
     setModePhase(null);
+    setModeNotice(null);
   }, []);
 
   // Carry on with Mode veu once a check-in it started has finished.
@@ -245,6 +269,8 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
       modePhase,
       modePrompt,
       modeHeard,
+      modeNotice,
+      dismissNotice,
       startMode,
       stopMode,
       skipSpeech: skipSpeaking,
@@ -263,6 +289,8 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
       modePhase,
       modePrompt,
       modeHeard,
+      modeNotice,
+      dismissNotice,
       startMode,
       stopMode,
       pendingStart,

@@ -10,6 +10,31 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Agreed by:**
 -->
 
+## 2026-12-13: Privacy rights in Configuració; privacy notice before consent
+- **Decision:** Configuració › Privacitat holds every GDPR right:
+  - the privacy notice (Art. 13), also linked from the first-launch consent screen;
+  - "Exporta les meves dades", all data in one JSON file (Art. 15/20);
+  - "Esborra totes les meves dades" (Art. 17), which is also how the whole consent is withdrawn (Art. 7.3); each sharing
+    option is withdrawn in "Les teves dades i què comparteixes". A separate "Retira el consentiment" button was dropped as
+    redundant.
+
+  The consent stores the notice version and the exact text accepted (Art. 7.1). A new notice version asks for consent again.
+- **Why:** privacy is a non-negotiable of the brief, and the app must meet what the law asks.
+- **Alternatives considered:** a PDF export (not machine-readable, so it does not meet Art. 20); keeping consent if the notice
+  changes (the person would not have accepted the new text).
+- **Agreed by:** Marc. Rest of the team: pending.
+
+## 2026-12-13: Saved data is encrypted on the device; delete-my-data button
+- **Decision:** every value the app saves is sealed with **AES-256-GCM**. The 256-bit key is random and kept in the iOS Keychain
+  or Android Keystore (`expo-secure-store`, this device only). All storage goes through `mobile/src/lib/encrypted-storage.ts`,
+  and an eslint rule blocks direct AsyncStorage use. Configuració has **"Esborra totes les meves dades"**, which deletes every
+  value and the key. Data saved before this change is encrypted the first time it is read.
+- **Why:** privacy by design is a non-negotiable of the brief, and health data is a special category (GDPR Art. 9). Art. 32 asks
+  for encryption of personal data and Art. 17 for erasure.
+- **Alternatives considered:** a fully encrypted database (SQLCipher: needs a native build, more change); the key only in app
+  code (no real protection); native AES from the platform (not testable in Node).
+- **Agreed by:** Marc. Rest of the team: pending.
+
 ## 2026-12-12: No HRV from the watch; no Health Connect diagnostic
 - **Decision:** the app no longer reads heart rate variability (HRV, "VFC") from Health Connect: the permission, the "Variabilitat
   cardíaca" row and every "VFC … ms" text are gone, and stress is always the check-in answer. The "Diagnòstic de Health Connect" test
@@ -122,6 +147,14 @@ Add one entry per decision, newest first. Keep it short: what was decided, why, 
 - **Why:** on simulated 2-year patients 90 days gave a lower walk-forward error in every patient with real sleep effects and weights
   closer to the truth, and tied when the person changed how they rate (docs/07-risk-model.md §5e). ⚠️ Simulated, not real patients.
 - **Agreed by:** Miquel and Marc (model author), 2026-12-12.
+
+## 2026-12-12: Usual fatigue also leaves out weather carried over through persistence
+- **Decision:** when "usual" fatigue removes the weather's known effect from each past day, it also removes the part earlier days' weather
+  left through fatigue persistence (effect(d) = direct(d) + persistence × effect(d − 1), 14 days back).
+- **Why:** otherwise part of the weather was counted in "usual" and again as a factor: on simulated patients the app over-forecast by 0.13
+  points and learnt the temperature-change effect at under half its value. With the fix the bias is +0.02 (`docs/07-risk-model.md` §5g).
+- **Alternatives considered:** comparing today's fatigue with "usual + today's weather" (same gain alone, but changes the input definition).
+- **Agreed by:** Miquel.
 
 ## 2026-12-12: Usual fatigue = last 90 days without the weather's known effect
 - **Decision:** the "usual" fatigue (the forecast's starting point and the high-fatigue rule's reference) is the mean of the last
