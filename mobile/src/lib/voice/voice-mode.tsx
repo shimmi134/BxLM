@@ -8,11 +8,11 @@
  * runs (`setVoiceBusy`), while the app is in the background, and before the person has accepted the consent screen.
  * After a check-in started from Mode veu, Mode veu carries on.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, usePathname } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 
+import { EncryptedStorage } from '@/lib/encrypted-storage';
 import { useAppData } from '@/lib/store';
 import { COMMAND_WORDS } from '@/lib/voice/commands';
 import { VOICE_LANG } from '@/lib/voice/dialogue';
@@ -90,7 +90,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
     isWakeAvailable()
       .then(setWakeAvailable, () => setWakeAvailable(false))
       .finally(() => setWakeChecked(true));
-    AsyncStorage.getItem(SETTING_KEY).then(
+    EncryptedStorage.getItem(SETTING_KEY).then(
       (v) => setWakeEnabledState(v === 'on'),
       () => {},
     );
@@ -101,7 +101,7 @@ export function VoiceModeProvider({ children }: { children: ReactNode }) {
   const setWakeEnabled = useCallback((on: boolean) => {
     setWakeEnabledState(on);
     setWakeError(null);
-    AsyncStorage.setItem(SETTING_KEY, on ? 'on' : 'off').catch(() => {});
+    EncryptedStorage.setItem(SETTING_KEY, on ? 'on' : 'off').catch(() => {});
   }, []);
 
   const runMode = useCallback(async (start: SessionStart) => {

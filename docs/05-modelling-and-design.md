@@ -54,6 +54,10 @@ These are **options to discuss**, not decisions. The team decides; record decisi
   Floodlight itself dropped GPS for privacy.
 - **Granular consent toggles:** (a) personal use only, (b) share with my clinical team, (c) anonymised research use, (d) aggregated cost statistics. Revocable.
 - **Encryption** in transit and at rest; **pseudonymous IDs**; on-device processing where feasible; a clear retention policy; export and delete-my-data.
+  *Prototype status (2026-12-13):* encryption at rest and delete-my-data are done in the app (AES-256-GCM, key in Keychain/Keystore;
+  "Esborra totes les meves dades"; see `mobile/README.md` § Privacy). Also done: export of all data as JSON (Art. 15/20), a privacy
+  notice shown before consent (Art. 13), withdrawal of consent (Art. 7.3) and the accepted text saved with its version (Art. 7.1).
+  Still a placeholder: the controller and DPO contact.
 - Aggregates for policy: k-anonymity thresholds or noise before publishing.
 
 ## 6. Regulatory note (for the pitch Q&A)

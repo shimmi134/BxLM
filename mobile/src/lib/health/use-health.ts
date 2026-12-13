@@ -3,11 +3,11 @@
  * summaries read from it (saved on the device, like the check-ins). It reads when the app opens, when the day changes
  * and when the app comes back to the foreground (at most every 10 minutes), and only while the person has it on.
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { dayKey } from '@/lib/dates';
+import { EncryptedStorage } from '@/lib/encrypted-storage';
 
 import { mergeHealthWindow, syncStartDay } from './aggregate';
 import {
@@ -88,13 +88,13 @@ export function useHealthConnect(today: string): HealthState {
     (async () => {
       try {
         const [on, rawLog, rawSync, rawAge] = await Promise.all([
-          AsyncStorage.getItem(ON_KEY),
-          AsyncStorage.getItem(LOG_KEY),
-          AsyncStorage.getItem(SYNC_KEY),
-          AsyncStorage.getItem(AGE_KEY),
+          EncryptedStorage.getItem(ON_KEY),
+          EncryptedStorage.getItem(LOG_KEY),
+          EncryptedStorage.getItem(SYNC_KEY),
+          EncryptedStorage.getItem(AGE_KEY),
         ]);
         if (cancelled) return;
-        AsyncStorage.multiRemove(['bxlm.health.v1', 'bxlm.health-sync.v1']).catch(() => {}); // old format
+        EncryptedStorage.multiRemove(['bxlm.health.v1', 'bxlm.health-sync.v1']).catch(() => {}); // old format
         if (rawAge) setAgeState(Number(rawAge));
         if (on !== '1') return;
         const savedLog: HealthLog = rawLog ? JSON.parse(rawLog) : {};
@@ -147,7 +147,7 @@ export function useHealthConnect(today: string): HealthState {
         setGranted(records);
         setLog(next);
         setLastSync(stamp);
-        await AsyncStorage.multiSet([
+        await EncryptedStorage.multiSet([
           [LOG_KEY, JSON.stringify(next)],
           [SYNC_KEY, JSON.stringify(stamp)],
         ]);
@@ -185,7 +185,7 @@ export function useHealthConnect(today: string): HealthState {
         setError('No has donat permís per llegir cap dada. Ho pots canviar a Health Connect.');
         return;
       }
-      await AsyncStorage.setItem(ON_KEY, '1');
+      await EncryptedStorage.setItem(ON_KEY, '1');
       setEnabled(true);
       await runSync(true);
     } catch (e) {
@@ -202,8 +202,8 @@ export function useHealthConnect(today: string): HealthState {
     setLastSync(null);
     setError(null);
     try {
-      await AsyncStorage.multiRemove([LOG_KEY, SYNC_KEY]);
-      await AsyncStorage.setItem(ON_KEY, '0');
+      await EncryptedStorage.multiRemove([LOG_KEY, SYNC_KEY]);
+      await EncryptedStorage.setItem(ON_KEY, '0');
     } catch (e) {
       console.warn('Could not delete Health Connect data', e);
     }
@@ -216,7 +216,7 @@ export function useHealthConnect(today: string): HealthState {
   const setAge = useCallback((value: number | null) => {
     const valid = value !== null && Number.isFinite(value) && value >= 18 && value <= 110 ? Math.round(value) : null;
     setAgeState(valid);
-    (valid === null ? AsyncStorage.removeItem(AGE_KEY) : AsyncStorage.setItem(AGE_KEY, String(valid))).catch((e) =>
+    (valid === null ? EncryptedStorage.removeItem(AGE_KEY) : EncryptedStorage.setItem(AGE_KEY, String(valid))).catch((e) =>
       console.warn('Could not save age', e),
     );
   }, []);

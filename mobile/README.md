@@ -157,7 +157,7 @@ looks at effort at and beyond the top of that range:
   read, when the app opens, when the day changes and when it comes back to the foreground (at most every 10 min). Inside the window read,
   data deleted in Health Connect is deleted here too; a revoked permission removes that data from every stored day. "Desconnecta" deletes
   the stored summaries (Health Connect itself is not touched).
-- **Only daily summaries are stored** (AsyncStorage `bxlm.health.v2`: the night's sleep parts, minutes per heart-rate band, workout
+- **Only daily summaries are stored** (encrypted, `bxlm.health.v2`: the night's sleep parts, minutes per heart-rate band, workout
   minutes, steps); raw records stay in Health Connect. Nothing is sent anywhere. The model only sees the check-in answers.
 - **iOS / web:** `health-connect.ts` (no-op): the card is hidden and every question is answered by hand.
 
@@ -221,10 +221,43 @@ Tested in Node and in the web build only, not yet on a real Android phone.
 On first launch a consent screen (`src/components/consent-sheet.tsx`) explains what happens to the data and asks, as separate
 opt-ins, whether to share with the clinical team, for anonymous research and for aggregated cost statistics (personal use is
 required). It can be reopened from Configuració (Privacitat). In this prototype the choices are only saved (`bxlm.consent.v1`): nothing is shared, and
-no location is asked for before accepting. Everything is stored on the device with AsyncStorage (unencrypted), including the daily Health Connect summaries
-(Health Connect is opt-in and read-only). The only data that
-leaves the phone is the rounded location sent to Open-Meteo. Before real use: encrypted storage and real sharing behind these toggles
-(see `docs/05-modelling-and-design.md` §5).
+no location is asked for before accepting. The only data that leaves the phone is the rounded location sent to Open-Meteo.
+
+**Encryption at rest (GDPR Art. 32).** Everything the app saves (check-ins, expenses, temperatures, consent, the daily Health
+Connect summaries, settings) goes through `src/lib/encrypted-storage.ts`, never straight to AsyncStorage; eslint refuses the
+AsyncStorage import anywhere else.
+- **Cipher:** each value is sealed with AES-256-GCM (`src/lib/encryption.ts`, `@noble/ciphers`). It gets a fresh random 12-byte
+  nonce, and its key name is the associated data. It is stored as `enc1:` + base64.
+- **Key:** made once from the system's secure random source (`expo-crypto`) and kept in the iOS Keychain or the Android Keystore
+  (`expo-secure-store`, "this device only": not in backups, not on other devices).
+- **Older installs:** plain values saved before encryption existed are sealed the first time they are read.
+- **Values that cannot be opened** (another key, or altered) are treated as empty, with a console warning.
+- **Web** is only a development preview: there the key sits in localStorage beside the data.
+- **Tests:** `npm run test:encryption` checks UTF-8, base64 and AES-GCM against Node's own implementations (OpenSSL), plus
+  tampering, wrong key and wrong name.
+
+**Configuració › Privacitat** has every right in one place:
+
+| Row | GDPR | What it does |
+|---|---|---|
+| Les teves dades i què comparteixes | Art. 7, 9 | Reopens the consent screen; each sharing option can be switched off on its own (withdrawal, Art. 7.3) |
+| Política de privacitat | Art. 13 | The privacy notice (`src/lib/privacy-policy.ts`, shown by `src/components/privacy-policy.tsx`) |
+| Exporta les meves dades | Art. 15, 20 | Every saved value, decrypted, in one JSON file (`src/lib/my-data.ts`). Phones: system share sheet. Web: download. The key is never included |
+| Esborra totes les meves dades | Art. 17, 7.3 | After a confirmation: deletes every saved value, the key and the last exported file, disconnects the watch and goes back to the consent screen. It is also how the whole consent is withdrawn |
+
+The confirmations use `src/components/dialog.tsx`: the system alert on phones, a dialog drawn by the app on web (`Alert` has no
+buttons there, and some browsers block `confirm()`, which then answers "no" without showing anything).
+
+**Privacy notice and consent record.**
+- The notice opens from the consent screen too ("Llegeix la política de privacitat"), on first launch, before accepting. The
+  screen also says how to withdraw consent.
+- Accepting saves the notice's version (`PRIVACY_POLICY_VERSION`) and the exact text accepted with the choices made
+  (`Consent.acceptedText`, Art. 7.1).
+- When the notice changes, bump `PRIVACY_POLICY_VERSION`: the consent screen comes back ("Hem actualitzat la privacitat") with the
+  earlier choices, until the person accepts the new text. Consents saved before the notice existed are asked again once.
+
+Still to do before real use: the controller's name and DPO contact in the notice (placeholders now), and real sharing behind the
+toggles (see `docs/05-modelling-and-design.md` §5).
 
 ## Notes
 

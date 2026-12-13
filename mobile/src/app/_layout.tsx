@@ -3,7 +3,7 @@ import { DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-ro
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 
-import { ConsentSheet } from '@/components/consent-sheet';
+import { ConsentSheet, needsConsent } from '@/components/consent-sheet';
 import { VoiceModeBar } from '@/components/voice-mode-bar';
 import { VoiceModeIntro } from '@/components/voice-mode-intro';
 import { Colors, InterFiles } from '@/constants/theme';
@@ -46,9 +46,10 @@ function ConsentGate() {
   const { ready, consent, saveConsent } = useAppData();
   const { wakeAvailable, wakeChecked } = useVoiceMode();
   const [voiceAsked, setVoiceAsked] = useState(false);
-  if (!ready || consent || !wakeChecked) return null;
-  if (wakeAvailable && !voiceAsked) return <VoiceModeIntro onDone={() => setVoiceAsked(true)} />;
-  return <ConsentSheet visible initial={null} onSave={saveConsent} />;
+  if (!ready || !needsConsent(consent) || !wakeChecked) return null;
+  // Asked only on a first launch, not when an updated privacy notice is shown again.
+  if (wakeAvailable && !voiceAsked && consent === null) return <VoiceModeIntro onDone={() => setVoiceAsked(true)} />;
+  return <ConsentSheet visible initial={consent} onSave={saveConsent} />;
 }
 
 /**
