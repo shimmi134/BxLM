@@ -40,7 +40,7 @@ const QUESTIONS: {
     question: 'Com de cansat/da et sents avui?',
     low: 'Gens',
     high: 'Esgotat/da',
-    color: Colors.orange,
+    color: Colors.blue,
     icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
   },
   {
@@ -49,7 +49,7 @@ const QUESTIONS: {
     question: "Quin nivell d'estrès has tingut avui?",
     low: 'Gens',
     high: 'Molt alt',
-    color: Colors.purple,
+    color: Colors.teal,
     icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
   },
   {

@@ -60,25 +60,25 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
     name: 'Fatiga alta el dia anterior',
     definition: `El dia anterior la fatiga va ser ${String(BAD_DAY_DELTA).replace('.', ',')} punts per sobre de la teva habitual`,
     icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' },
-    color: Pastel.orange, // same icon and colour as the "Fatiga" question of the check-in
+    color: Pastel.blue, // same icon and colour as the "Fatiga" question of the check-in
   },
   'temp-change': {
     name: 'Canvi brusc de temperatura',
     definition: `La màxima canvia ${THRESHOLDS.tempChange} °C respecte del dia anterior`,
     icon: { ios: 'arrow.up.arrow.down', android: 'swap_vert', web: 'swap_vert' },
-    color: Pastel.orange,
+    color: Pastel.blue,
   },
   heat: {
     name: 'Calor',
     definition: `Màxima de ${THRESHOLDS.heatTMax + EFFECT_REFERENCE.heat} °C (${EFFECT_REFERENCE.heat} °C per sobre de ${THRESHOLDS.heatTMax} °C)`,
     icon: { ios: 'sun.max.fill', android: 'sunny', web: 'sunny' },
-    color: Pastel.red,
+    color: Pastel.teal,
   },
   cold: {
     name: 'Fred',
     definition: `Mínima de ${THRESHOLDS.coldTMin - EFFECT_REFERENCE.cold} °C (${EFFECT_REFERENCE.cold} °C per sota de ${THRESHOLDS.coldTMin} °C)`,
     icon: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
-    color: Pastel.teal,
+    color: Pastel.indigo,
   },
   sleep: {
     name: 'Son de mala qualitat',
@@ -90,7 +90,7 @@ export const FACTOR_INFO: Record<FactorId, { name: string; definition: string; i
     name: 'Estrès alt',
     definition: 'Un dia clarament més estressant del que és habitual en tu, el dia anterior',
     icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' },
-    color: Pastel.purple,
+    color: Pastel.teal,
   },
   activity: {
     name: 'Activitat física intensa',
@@ -283,5 +283,5 @@ export function strengthOf(factor: Pick<TriggerFactor, 'effect' | 'low' | 'high'
   if (factor.effect < 0) return { label: 'Et sol ajudar', color: Pastel.green };
   if (factor.effect >= 1.5) return { label: 'Efecte fort', color: Pastel.red };
   if (factor.effect >= 0.8) return { label: 'Efecte moderat', color: Pastel.orange };
-  return { label: 'Efecte lleu', color: Pastel.yellow };
+  return { label: 'Efecte lleu', color: Pastel.teal };
 }

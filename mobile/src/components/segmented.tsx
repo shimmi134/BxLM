@@ -1,7 +1,7 @@
 /** iOS-style segmented control (grey track, white sliding pill). */
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Colors, Type } from '@/constants/theme';
+import { Colors, Type, weight } from '@/constants/theme';
 
 export function Segmented<T extends string>({
   options,
@@ -23,7 +23,7 @@ export function Segmented<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             style={[styles.segment, selected && styles.selected]}>
-            <Text style={[Type.footnote, { fontWeight: selected ? '600' : '500', color: Colors.label }]} numberOfLines={1}>
+            <Text style={[Type.footnote, { ...weight(selected ? '600' : '500'), color: Colors.label }]} numberOfLines={1}>
               {o.label}
             </Text>
           </Pressable>

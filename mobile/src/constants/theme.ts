@@ -4,6 +4,12 @@
  */
 import '@/global.css';
 
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
 import { Platform, type TextStyle } from 'react-native';
 
 import { Ink, Pastel, inkOf, withAlpha } from '@/constants/palette';
@@ -33,36 +39,56 @@ export const Tints = {
   green: withAlpha(Pastel.green, 0.35),
   orange: withAlpha(Pastel.orange, 0.35),
   red: withAlpha(Pastel.red, 0.35),
-  yellow: withAlpha(Pastel.yellow, 0.35),
   indigo: withAlpha(Pastel.indigo, 0.35),
-  purple: withAlpha(Pastel.purple, 0.35),
   teal: withAlpha(Pastel.teal, 0.35),
 };
 
-const webFont =
-  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", Roboto, sans-serif';
-const webRounded = '"SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+/**
+ * Typeface. iOS uses Apple's own SF Pro (and SF Pro Rounded for numbers). SF Pro may only be used on Apple devices, so
+ * Android and web use Inter (SIL Open Font License), the free typeface closest to it. Inter is loaded in app/_layout.tsx,
+ * one font file per weight: on Android a custom font ignores `fontWeight`, so every weight names its own file (`weight`).
+ */
+export const InterFiles = {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+};
+
+const INTER_BY_WEIGHT: Record<string, keyof typeof InterFiles> = {
+  '400': 'Inter_400Regular',
+  '500': 'Inter_500Medium',
+  '600': 'Inter_600SemiBold',
+  '700': 'Inter_700Bold',
+};
+
+const isApple = Platform.OS === 'ios';
 
 export const Fonts = {
-  sans: Platform.select({ ios: 'System', web: webFont, default: undefined }),
-  rounded: Platform.select({ ios: 'ui-rounded', web: webRounded, default: undefined }),
+  sans: isApple ? 'System' : 'Inter_400Regular',
+  rounded: isApple ? 'ui-rounded' : 'Inter_700Bold',
 };
+
+/** A font weight that works everywhere: on iOS the weight itself, elsewhere the Inter file of that weight. */
+export function weight(w: '400' | '500' | '600' | '700'): Pick<TextStyle, 'fontWeight' | 'fontFamily'> {
+  return isApple ? { fontWeight: w } : { fontWeight: w, fontFamily: INTER_BY_WEIGHT[w] };
+}
 
 const base: TextStyle = { fontFamily: Fonts.sans, color: Colors.label };
 
 /** iOS Dynamic Type sizes (Large, the default). */
 export const Type = {
-  largeTitle: { ...base, fontSize: 34, lineHeight: 41, fontWeight: '700', letterSpacing: 0.37 },
-  title1: { ...base, fontSize: 28, lineHeight: 34, fontWeight: '700', letterSpacing: 0.36 },
-  title2: { ...base, fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: 0.35 },
-  title3: { ...base, fontSize: 20, lineHeight: 25, fontWeight: '600', letterSpacing: 0.38 },
-  headline: { ...base, fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.41 },
-  body: { ...base, fontSize: 17, lineHeight: 22, fontWeight: '400', letterSpacing: -0.41 },
-  callout: { ...base, fontSize: 16, lineHeight: 21, fontWeight: '400', letterSpacing: -0.32 },
-  subheadline: { ...base, fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: -0.24 },
-  footnote: { ...base, fontSize: 13, lineHeight: 18, fontWeight: '400', letterSpacing: -0.08 },
-  caption1: { ...base, fontSize: 12, lineHeight: 16, fontWeight: '400' },
-  caption2: { ...base, fontSize: 11, lineHeight: 13, fontWeight: '400', letterSpacing: 0.07 },
+  largeTitle: { ...base, fontSize: 34, lineHeight: 41, ...weight('700'), letterSpacing: 0.37 },
+  title1: { ...base, fontSize: 28, lineHeight: 34, ...weight('700'), letterSpacing: 0.36 },
+  title2: { ...base, fontSize: 22, lineHeight: 28, ...weight('700'), letterSpacing: 0.35 },
+  title3: { ...base, fontSize: 20, lineHeight: 25, ...weight('600'), letterSpacing: 0.38 },
+  headline: { ...base, fontSize: 17, lineHeight: 22, ...weight('600'), letterSpacing: -0.41 },
+  body: { ...base, fontSize: 17, lineHeight: 22, ...weight('400'), letterSpacing: -0.41 },
+  callout: { ...base, fontSize: 16, lineHeight: 21, ...weight('400'), letterSpacing: -0.32 },
+  subheadline: { ...base, fontSize: 15, lineHeight: 20, ...weight('400'), letterSpacing: -0.24 },
+  footnote: { ...base, fontSize: 13, lineHeight: 18, ...weight('400'), letterSpacing: -0.08 },
+  caption1: { ...base, fontSize: 12, lineHeight: 16, ...weight('400') },
+  caption2: { ...base, fontSize: 11, lineHeight: 13, ...weight('400'), letterSpacing: 0.07 },
 } satisfies Record<string, TextStyle>;
 
 export const Spacing = {

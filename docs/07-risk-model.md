@@ -17,7 +17,8 @@ Why this definition:
 - The **absolute ≥ 7** stops someone with high usual fatigue from never getting an alert.
 - **"Usual level"** is the person's mean fatigue. In training it is the leave-one-out mean of their days; in the app it is the mean of the last 90 rated days
   **minus what the weather is already known to have added on each of them** (the person's current heat, cold and temperature-change weights),
-  starting from the population mean. Without that correction a hot fortnight raised "usual" and hid the heat effect (§5d).
+  including what earlier days' weather left through fatigue persistence, starting from the population mean. Without that correction a hot
+  fortnight raised "usual" and hid the heat effect (§5d, §5g).
 - ⚠️ The 1.5-point margin is a team design choice, not a validated clinical threshold (we found no MCID for a daily fatigue VAS). It is a single constant
   (`BAD_DAY_DELTA` in `risk_model.py`) and worth asking the mentors about.
 - **Red flags** (new symptoms, symptoms lasting > 24 h, or fever) skip the model and show a "contact your MS team" message (`red_flag_check`).
@@ -176,6 +177,56 @@ temperatures), walk-forward from day 60, everything else as in the app. ⚠️ S
 
 A longer window gives a steadier mean and SD and does not "normalise" a bad stretch. The case where a short window should help (the person
 changes how they use the slider) ended in a tie. So the app now uses **90 days for both** the usual fatigue and the check-in z-scores.
+
+## 5f. Can any data give non-zero starting weights for the weather? (checked 2026-12-12)
+
+**ETH Zurich data, re-checked independently** (fatigue files only, read from the Zenodo zip by range request; Open-Meteo Zurich weather; same
+pair construction as `train_population.py`; 90% CI = bootstrap over people; RMSE on held-out people):
+- 61 people with MS, 14 days each, Nov 2019 – Sep 2021. Only **19 people ever had a day ≥ 25 °C** (10.8% of person-days); the median person's Tmax
+  varied by 3.2 °C (SD) during their two weeks. So within-person heat contrast is tiny, and between-person contrast is confounded with season.
+- App features: fatigue_today **+0.186** [+0.128, +0.241]; temp_change **−0.033** [−0.053, −0.012] (opposite to the literature); heat −0.100
+  [−0.253, +0.033]; cold +0.006 [−0.004, +0.016]. RMSE 1.021 vs 1.023 for fatigue-only, 1.041 for "as usual".
+- **Continuous Tmax** instead of the 25 °C threshold: −0.017 per 5 °C [−0.038, +0.005]. **Humidity** (per 10 points): +0.005 [−0.048, +0.056],
+  no RMSE gain. **Apparent temperature max** (heat + humidity): −0.014 per 5 °C [−0.030, +0.001]. Pressure change and daylight came out non-zero
+  in-sample but gave no held-out gain in Marc's run (§3), consistent with season confounding.
+- **Conclusion:** the ETH data cannot give a positive heat, cold, change or humidity weight with any confidence; this confirms §4. The only robust
+  signal is persistence (yesterday's fatigue).
+
+**Other data looked for:**
+- **elevateMS** (Sage, 495 people with MS, weather logged at each test): its daily check-in rates health, mobility and pain on a 5-point scale;
+  fatigue is only a symptom checklist item, not a daily rating. The paper reports weather effects on *functional tests* (e.g. temperature on
+  finger tapping, β = −0.14, p < .001) and only a "moderate" link with check-ins. Data are under controlled access (qualified researchers). Not
+  usable for fatigue weights, nor obtainable within the hackathon.
+- **Floodlight Open**: no fatigue rating and no location (GPS excluded). **BarKA-MS**: dates shifted, fatigue 3 times only (§1 of `02-datasets.md`).
+- **Literature**: a 1-year smartphone study (n = 22) found no association between MFIS and temperature (p = .18; PubMed 26516627); a clinic cohort
+  (258 people, Greifswald) found higher FSMC in summer and a correlation with monthly mean temperature (PMC9247309). Both are monthly or
+  questionnaire-level, so they give a **direction, not a daily per-°C magnitude** we could use as a prior without inventing it.
+- **Best remaining option:** the **organisers' synthetic dataset** ("calibrated with the literature and one patient's experience"). Trained with
+  `train_population.py`, it would give non-zero weights by construction; say in the pitch that they then reflect the generator's assumptions.
+
+## 5g. Are the factors counted twice? (checked 2026-12-12)
+
+Expected = usual + Σ weight × input. **Sleep, stress and activity** enter as z-scores against the person's own 90 days, so they average 0 and
+"usual" already holds the person's normal sleep: no overlap. **Weather** inputs don't average 0 (a summer is always hot), so "usual" removes each
+day's known weather effect (§1).
+
+One indirect double count remained: today's fatigue is also an input (× persistence), and on a hot day it already holds part of the heat effect.
+The model then carries that into tomorrow, so in the past days the weather left more than its same-day effect. "Usual" removed only the same-day
+part, so the rest stayed in "usual" and was added again through the weather inputs. The fix removes the carried part too:
+effect(d) = direct(d) + persistence × effect(d − 1), followed back 14 days, with persistence clipped to [0, 0.95] (`weatherEffect` in
+`risk-model.ts`).
+
+Walk-forward on 10 simulated two-year patients (true: heat +0.25/°C above 25 °C, change +0.1/°C, persistence 0.3, sleep −0.5 per SD; 120-day
+burn-in; mean actual − forecast, negative = over-forecast):
+
+| Usual fatigue | Bias, all days | Bias, not hot | Heat weight learnt | Change weight learnt |
+|---|---|---|---|---|
+| Plain 90-day mean | −0.25 | −0.28 | 0.13 | −0.01 |
+| Minus same-day weather (before) | −0.13 | −0.16 | 0.20 | 0.04 |
+| **Minus same-day and carried-over weather (now)** | **+0.02** | **−0.01** | **0.24** | **0.09** |
+
+The alternative of comparing today's fatigue with "usual + today's weather" fixed it on its own too (+0.02) but over-corrects once combined with
+the new usual, so it was not added. ⚠️ Simulated patients follow the model's own assumptions; real data can't check this.
 
 ## 6. How to run it
 

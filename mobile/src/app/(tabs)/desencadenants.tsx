@@ -10,7 +10,7 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 
 import { SlidingSegmented } from '@/components/sliding-segmented';
 import { Badge, Button, Card, ExampleDataBadge, Label, Screen, Section, Separator, SFIcon } from '@/components/ui';
-import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha } from '@/constants/theme';
+import { Colors, Fonts, Ink, Spacing, Type, inkOf, withAlpha, weight } from '@/constants/theme';
 import {
   FACTOR_TIPS,
   FATIGUE_BAR_COLOR,
@@ -342,7 +342,7 @@ function Condition({ label, value, flagged }: { label: string; value: string; fl
   return (
     <View style={styles.condition}>
       <Text style={[Type.caption1, { color: Colors.secondaryLabel }]}>{label}</Text>
-      <Text style={[Type.subheadline, { fontWeight: '600', fontVariant: ['tabular-nums'] }, flagged && { color: Ink.red }]}>
+      <Text style={[Type.subheadline, { ...weight('600'), fontVariant: ['tabular-nums'] }, flagged && { color: Ink.red }]}>
         {value}
       </Text>
     </View>
@@ -430,19 +430,19 @@ const styles = StyleSheet.create({
   demoCard: { padding: Spacing.lg, gap: Spacing.sm },
   demoButton: { alignSelf: 'flex-start', minHeight: 34, paddingHorizontal: Spacing.md, borderRadius: 999 },
   kpi: { flex: 1, alignItems: 'center', gap: 2, paddingHorizontal: Spacing.xs },
-  kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  kpiValue: { fontFamily: Fonts.rounded, fontSize: 28, lineHeight: 34, ...weight('700'), fontVariant: ['tabular-nums'] },
   emptyEpisodes: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
   factor: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.lg, paddingVertical: 11 },
   factorIcon: { width: 26, alignItems: 'center' },
   trend: { paddingLeft: 54, paddingRight: Spacing.lg, paddingBottom: Spacing.md },
   factorRight: { alignItems: 'flex-end', gap: 3 },
   strengthTag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 99 },
-  strengthText: { ...Type.caption1, fontWeight: '600' },
+  strengthText: { ...Type.caption1, ...weight('600') },
   points: { ...Type.caption2, color: Colors.secondaryLabel, fontVariant: ['tabular-nums'] },
   episode: { paddingHorizontal: Spacing.lg, paddingVertical: 14, gap: Spacing.sm },
   episodeTop: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   fatiguePill: { backgroundColor: Colors.red, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
-  fatiguePillText: { ...Type.subheadline, color: Ink.red, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  fatiguePillText: { ...Type.subheadline, color: Ink.red, ...weight('700'), fontVariant: ['tabular-nums'] },
   conditions: { flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.sm },
   condition: { width: '33.333%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

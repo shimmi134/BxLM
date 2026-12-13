@@ -1,34 +1,30 @@
 /**
- * Pastel colour palette. Plain TypeScript (no React Native imports) so the data and model files can use it too.
+ * Colour palette. Plain TypeScript (no React Native imports) so the data and model files can use it too.
+ *
+ * The app's own colours are the green-blue of the wash at the top of every screen: green, teal (a cyan), blue and indigo (a
+ * lilac). Every icon, chart slice and control uses one of them. Red and orange are only for status (a high-
+ * fatigue day, a strong effect, a warning, deleting) and gray for "no data / unclear".
  *
  * - `Pastel`: soft colours for fills: icons, bars, chart slices, tag and tile backgrounds.
  * - `Ink`: a deeper tone of the same hue for coloured text on white or on a pastel tint, so it stays readable.
  */
 export const Pastel = {
-  blue: '#8EB8F5',
-  green: '#93D9A8',
+  green: '#9ADDB0',
+  teal: '#84D0E6',
+  blue: '#88ACF2',
+  indigo: '#BCAEF0',
   orange: '#FFC48A',
   red: '#F4A3A3',
-  yellow: '#FCE08E',
-  indigo: '#A9ABF0',
-  purple: '#D0AAEE',
-  teal: '#93D5E0',
-  pink: '#F6A9C4',
-  mint: '#93E2D8',
   gray: '#B4B4BA',
 } as const;
 
 export const Ink = {
-  blue: '#2D63AD',
-  green: '#2B7D47',
+  green: '#26784A',
+  teal: '#13708C',
+  blue: '#2B57A8',
+  indigo: '#5C48A8',
   orange: '#A85A12',
   red: '#B83A3A',
-  yellow: '#856A00',
-  indigo: '#4B4FB0',
-  purple: '#7E43A8',
-  teal: '#1F7A8A',
-  pink: '#AE3762',
-  mint: '#1E8276',
   gray: '#6E6E73',
 } as const;
 

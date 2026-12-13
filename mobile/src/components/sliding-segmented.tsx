@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 
-import { Colors, Ink, Type } from '@/constants/theme';
+import { Colors, Ink, Type, weight } from '@/constants/theme';
 
 const PADDING = 4;
 const GAP = 4;
@@ -75,7 +75,7 @@ export function SlidingSegmented<T extends string>({
               onChange(o.value);
             }}
             style={({ pressed }) => [styles.option, pressed && { opacity: 0.6 }]}>
-            <Text style={[styles.label, { color: selected ? Ink.blue : '#8E8E93' }, selected && { fontWeight: '600' }]}>
+            <Text style={[styles.label, { color: selected ? Ink.blue : '#8E8E93' }, selected && { ...weight('600') }]}>
               {o.label}
             </Text>
           </Pressable>
@@ -104,5 +104,5 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(120, 120, 128, 0.16)',
   },
   option: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 8, borderRadius: 20, cursor: 'pointer' },
-  label: { ...Type.subheadline, fontWeight: '500' },
+  label: { ...Type.subheadline, ...weight('500') },
 });

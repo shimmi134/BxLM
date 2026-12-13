@@ -114,8 +114,8 @@ const TEMP_CHANGE_SUDDEN = 5;
 
 /** Icons and colours of the daily check-in questions (screen "Avui"), so each input looks the same everywhere. */
 const CHECK_IN_LOOK = {
-  fatigue: { icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' }, color: Pastel.orange },
-  stress: { icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' }, color: Pastel.purple },
+  fatigue: { icon: { ios: 'battery.25percent', android: 'battery_2_bar', web: 'battery_2_bar' }, color: Pastel.blue },
+  stress: { icon: { ios: 'brain.head.profile', android: 'psychology', web: 'psychology' }, color: Pastel.teal },
   sleep: { icon: { ios: 'bed.double.fill', android: 'bed', web: 'bed' }, color: Pastel.indigo },
   activity: { icon: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' }, color: Pastel.green },
 } as const;
