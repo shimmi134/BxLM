@@ -102,7 +102,8 @@ async function voiceFor(lang: string): Promise<Speech.Voice | null> {
 
 /** Pauses the voice leaves, so long texts are easier to follow (people with MS fatigue or cognitive slowing). */
 const SENTENCE_PAUSE_MS = 450;
-const COMMA_PAUSE_MS = 200;
+// Short: each comma part is its own utterance, and starting one already adds a small pause.
+const COMMA_PAUSE_MS = 50;
 /** Slower than the default (1.0). */
 const RATE = 0.9;
 
@@ -233,8 +234,8 @@ export async function listenOnce({
         // Wait longer for the end of an answer: slow or slurred speech (MS, ALS) has long pauses. Some recognisers
         // ignore these hints. ⚠️
         androidIntentOptions: {
-          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 2500,
-          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 2000,
+          EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS: 1500,
+          EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS: 1000,
         },
       });
     } catch {

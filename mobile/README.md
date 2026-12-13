@@ -55,7 +55,7 @@ Where it works:
 tab it says what the screen is for, its main data and numbered options (Avui: do/hear the check-in, safety; Demà: why, range and
 confidence, the week, tomorrow's weather; Historial: factors, high-fatigue days, possible relapses, demo patient; Cost: where the money
 goes, the aid, last expenses). Say a tab name, an option name or number, "què hi ha", "ajuda", "repeteix" or "surt". A floating bar
-shows what it says and hears, with big "Respon ja" (cut the speech, listen now) and "Surt" buttons. The full option list is said on arriving at a screen, then a short "Digues un número del 1 al N". After a check-in started from Mode veu it offers tomorrow's forecast ("Registre enviat. Vols saber la previsió de demà?"). Listening waits up to 20 s and asks for longer end-of-speech silences on Android (slow or slurred speech). Texts come from the same functions the screens use (`src/lib/voice/screens.ts`), the
+shows what it says and hears, with big "Respon ja" (cut the speech, listen now) and "Surt" buttons. The full option list is said on arriving at a screen, then a short "Digues un número del 1 al N". After a check-in started from Mode veu it offers tomorrow's forecast ("Registre enviat. Vols saber la previsió de demà?"). Listening waits up to 20 s and asks Android to end an answer after 1–1.5 s of silence. Texts come from the same functions the screens use (`src/lib/voice/screens.ts`), the
 commands are parsed in `commands.ts` (tested by `npm run test:voice`), the loop is `session.ts`.
 
 **"Mode veu" by voice (opt-in).** The "Veu" section on Avui has a switch, **off by default**: while the app is open and in front,
