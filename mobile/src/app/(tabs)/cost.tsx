@@ -17,6 +17,7 @@ import {
   exampleCostData,
   summarise,
   type ExpenseCategory,
+  waitVsPlaCura,
 } from '@/lib/cost';
 import { dayKey, formatShortDate, parseDayKey } from '@/lib/dates';
 import { formatEuro, formatNumber, parseDecimal } from '@/lib/format';
@@ -85,7 +86,7 @@ export default function CostScreen() {
           {formatEuro(summary.outOfPocket)}
         </Text>
         <Text style={[Type.subheadline, { color: Colors.secondaryLabel, textAlign: 'center' }]}>
-          {stillWaiting ? `Porteu ${summary.daysWaited} dies esperant l'ajut` : `Vau esperar l'ajut ${summary.daysWaited} dies`}
+          {waitVsPlaCura(summary.daysWaited)}
         </Text>
         <View style={styles.heroSeparator} />
         <View style={styles.heroRow}>

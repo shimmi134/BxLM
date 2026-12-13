@@ -4,7 +4,7 @@
  * summarise), so the voice and the screen never disagree. Short first; details only when asked.
  */
 import { contributionStrength, pseudoRelapseRisk, strengthOf } from '@/data/factors';
-import { CATEGORY_INFO, summarise, type ExpenseCategory } from '@/lib/cost';
+import { CATEGORY_INFO, summarise, waitVsPlaCura, type ExpenseCategory } from '@/lib/cost';
 import { formatLongDate, parseDayKey } from '@/lib/dates';
 import { getForecast, getTriggersReport, getUsualFatigue, getWeek } from '@/lib/forecast';
 import { formatNumber } from '@/lib/format';
@@ -299,7 +299,7 @@ function cost({ cost: data, today }: VoiceData): VoiceScreen {
     tab: 'cost',
     intro:
       `${what} ${data.example ? "Ara mostra un exemple. " : ''}De la vostra butxaca, fins avui: ${euros(summary.outOfPocket)}. ` +
-      (waiting ? `Porteu ${summary.daysWaited} dies esperant l'ajut.` : `Vau esperar l'ajut ${summary.daysWaited} dies.`),
+      `${waitVsPlaCura(summary.daysWaited)}.`,
     options: [
       {
         label: 'saber on van els diners',
