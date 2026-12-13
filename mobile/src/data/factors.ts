@@ -209,6 +209,9 @@ export type HighFatigueEpisode = {
   sleepPrevZ: number | null;
   stressPrevZ: number | null;
   activityPrevZ: number | null;
+  /** True when that answer is the watch's suggestion, kept unchanged by the person (an estimate, not their own rating). */
+  sleepPrevWatch: boolean;
+  activityPrevWatch: boolean;
 };
 
 export type TriggerFactor = {
@@ -255,6 +258,8 @@ export type TriggersReport = {
   /** Logged days in the period that fell in a relapse's recovery (left out like the relapse days). */
   recoveryDaysLogged: number;
   daily: DailyPoint[];
+  /** Logged days in the period whose sleep / activity answer is the watch's suggestion, kept unchanged. */
+  watchDays: { sleep: number; activity: number };
 };
 
 const isNum = (v: number | null): v is number => v !== null && Number.isFinite(v);

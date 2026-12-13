@@ -62,6 +62,9 @@ const round1 = (v: number) => Math.round(v * 10) / 10;
 const clamp10 = (v: number) => Math.max(0, Math.min(10, v));
 
 /** The stored check-ins as model records, with relapse days and their recovery marked (both left out of learning). */
+/** The answer is the watch's suggestion, kept unchanged by the person (same rule as the forecast's reasons). */
+const fromWatch = (ci: CheckIn | undefined, field: 'sleep' | 'activity') => !!ci?.watch?.accepted.includes(field);
+
 function toHistory(checkIns: Record<string, CheckIn>): DayRecord[] {
   return markRelapseRecovery(
     Object.values(checkIns).map((c) => ({
@@ -397,6 +400,8 @@ export function getTriggersReport(
       sleepPrevZ: prev ? inputZ(history, prevKey, 'sleep') : null,
       stressPrevZ: prev ? inputZ(history, prevKey, 'stress') : null,
       activityPrevZ: prev ? inputZ(history, prevKey, 'activity') : null,
+      sleepPrevWatch: fromWatch(prev, 'sleep'),
+      activityPrevWatch: fromWatch(prev, 'activity'),
     });
   }
 
@@ -449,5 +454,9 @@ export function getTriggersReport(
     relapseDays: days.filter((d) => d.relapse).map((d) => d.date).reverse(),
     recoveryDaysLogged: days.filter((d) => d.recovery).length,
     daily,
+    watchDays: {
+      sleep: days.filter((d) => fromWatch(checkIns[dayKey(d.date)], 'sleep')).length,
+      activity: days.filter((d) => fromWatch(checkIns[dayKey(d.date)], 'activity')).length,
+    },
   };
 }

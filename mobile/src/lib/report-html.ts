@@ -156,6 +156,9 @@ function trendCard(f: TriggerFactor, report: TriggersReport): string {
   </div>`;
 }
 
+/** Marks an answer that is the watch's estimate (suggested and kept unchanged), explained under the table. */
+const WATCH_MARK = '<sup class="watch">†</sup>';
+
 function cell(value: string, flagged: boolean): string {
   return `<td class="num${flagged ? ' flag' : ''}">${value}</td>`;
 }
@@ -172,15 +175,26 @@ function episodeRow(e: HighFatigueEpisode, factors: TriggerFactor[]): string {
     ${cell(e.fatiguePrev === null ? '—' : `${e.fatiguePrev}/10`, is('fatigue-prev'))}
     ${cell(e.tMax === null ? '—' : `${e.tMax} °C${e.tMaxDelta === null ? '' : ` <span class="muted">(${formatSigned(e.tMaxDelta, 0)})</span>`}`, is('heat') || is('temp-change'))}
     ${cell(e.tMin === null ? '—' : `${e.tMin} °C`, is('cold'))}
-    ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10`, is('sleep'))}
+    ${cell(e.sleepPrev === null ? '—' : `${e.sleepPrev}/10${e.sleepPrevWatch ? WATCH_MARK : ''}`, is('sleep'))}
     ${cell(e.stressPrev === null ? '—' : `${e.stressPrev}/10`, is('stress'))}
-    ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10`, is('activity'))}
+    ${cell(e.activityPrev === null ? '—' : `${e.activityPrev}/10${e.activityPrevWatch ? WATCH_MARK : ''}`, is('activity'))}
     <td>${chips || '<span class="muted">Cap factor conegut</span>'}</td>
   </tr>`;
 }
 
 export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Date = new Date()): string {
   const n = report.episodes.length;
+  // Watch data shown in the report: the period's answers, or the day-before answers in the episodes table.
+  const watchSleep = report.watchDays.sleep > 0 || report.episodes.some((e) => e.sleepPrevWatch);
+  const watchActivity = report.watchDays.activity > 0 || report.episodes.some((e) => e.activityPrevWatch);
+  const watchInTable = report.episodes.some((e) => e.sleepPrevWatch || e.activityPrevWatch);
+  const days = (k: number) => `${k} ${k === 1 ? 'dia' : 'dies'}`;
+  const watchCount = [
+    report.watchDays.sleep ? `el son de ${days(report.watchDays.sleep)}` : '',
+    report.watchDays.activity ? `l'activitat de ${days(report.watchDays.activity)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' i ');
   const sorted = [...report.factors].sort((a, b) => b.effect - a.effect);
 
   const factorRows = sorted
@@ -246,6 +260,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   .ebar span { display: block; height: 4px; border-radius: 2px; }
   .notes { margin-top: 14px; font-size: 9.5px; color: #3A3A3C; columns: 2; column-gap: 18px; }
   .notes p { margin: 0 0 6px; break-inside: avoid; }
+  sup.watch { color: #8A5A00; font-weight: 700; margin-left: 1px; }
   footer { margin-top: 14px; padding-top: 8px; border-top: 1px solid #E5E5EA; font-size: 8.5px; color: #8E8E93; display: flex; justify-content: space-between; }
   .avoid-break { page-break-inside: avoid; }
   .trends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
@@ -317,7 +332,7 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
         : '<tr><td colspan="9" class="muted">Cap episodi de fatiga alta en aquest període.</td></tr>'
     }</tbody>
   </table>
-  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 90 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.${report.episodes.some((e) => e.usualFromPopulation) ? ' * Amb menys de 5 dies de registre previs, la fatiga habitual és la mitjana de persones amb EM.' : ''}</div>
+  <div class="muted small" style="margin-top:4px">En vermell, els valors que compleixen la definició d'algun factor. El son, l'estrès i l'activitat es marquen quan s'allunyen almenys una desviació típica dels 90 dies anteriors del pacient (la mateixa comparació que fa el model), no per un valor fix. La temperatura és la del mateix dia; la fatiga, el son, l'estrès i l'activitat del dia anterior són els registrats aquell dia.${report.episodes.some((e) => e.usualFromPopulation) ? ' * Amb menys de 5 dies de registre previs, la fatiga habitual és la mitjana de persones amb EM.' : ''}${watchInTable ? ` <b>† Dada del rellotge:</b> valor que va suggerir el rellotge i que el pacient va acceptar sense canviar-lo. És una estimació calculada a partir del rellotge, no la valoració del pacient, i pot no ser comparable amb els dies que va respondre ell mateix (vegeu com es calcula a les notes).` : ''}</div>
 
   ${
     report.relapseDays.length
@@ -331,8 +346,21 @@ export function buildTriggersReportHtml(report: TriggersReport, generatedAt: Dat
   <div class="notes">
     <p><b>Què és un episodi de fatiga alta.</b> Un dia en què el pacient registra una fatiga de ${report.threshold}/10 o més, o ${formatNumber(report.deltaThreshold, 1)} punts o més per sobre de la seva fatiga habitual (mitjana dels 90 dies anteriors amb registre, sense l'efecte de la temperatura). És la mateixa definició que fa servir la previsió. No és un brot: els símptomes nous o que duren més de 24 hores requereixen valoració clínica i l'app els deriva a l'equip.</p>
     <p><b>D'on surten les dades.</b> Registre diari del pacient a l'app (fatiga, estrès, qualitat del son i activitat física intensa, escales de 0 a 10; si el pacient té rellotge, el son i l'activitat se suggereixen a partir de Health Connect i el pacient els pot corregir) i temperatura màxima i mínima de la seva zona (Open-Meteo, ubicació aproximada).</p>
-    <p><b>Puntuació de son del rellotge.</b> De 0 a 100, pròpia de l'app: 70 punts per la durada (plena entre ${SCORE.duration.minHours} i ${SCORE.duration.maxHours} h, ${SCORE.duration.minHours}–${SCORE.duration.maxHoursFrom65} h a partir de 65 anys, 0 amb ${SCORE.duration.zeroAtHours} h o menys; rangs de la National Sleep Foundation) i 30 per la continuïtat, perquè a l'EM el son sobretot es fragmenta: temps despert després d'adormir-se (${SCORE.waso.points} punts; plens fins a ${SCORE.waso.goodMin} min, cap a ${SCORE.waso.zeroAtMin} min), despertars de més de ${SCORE.awakenings.minLengthMin} min (${SCORE.awakenings.points}; plens amb ${SCORE.awakenings.good}, cap amb ${SCORE.awakenings.zeroAt}) i eficiència (${SCORE.efficiency.points}; plena des del ${SCORE.efficiency.good * 100} %, cap al ${SCORE.efficiency.zeroAt * 100} %). Si el rellotge no registra fases, només compta la durada. La resposta suggerida (0–10) és la puntuació dividida per 10. Els pesos són criteri de l'equip, no una escala validada.</p>
-    <p><b>Activitat intensa del rellotge.</b> Minuts d'esforç dur = minuts vigorosos (${HRR_BANDS.vigorous * 100}–${HRR_BANDS.veryHard * 100 - 1} % de la reserva de freqüència cardíaca) + ${VERY_HARD_WEIGHT} × minuts molt intensos (≥ ${HRR_BANDS.veryHard * 100} %), amb FC màxima = 208 − 0,7 × edat (Tanaka) i FC de repòs = mediana durant el son de les últimes 28 nits; l'activitat lleu i moderada no compta. Sense freqüència cardíaca útil, compten els entrenaments vigorosos registrats (córrer, nedar…). ${GOOD_HARD_MIN} minuts, una sessió com les de les guies d'exercici en EM, equivalen a 5/10, i cada vegada que es doblen sumen 2 punts (≈ 60 min → 7, ≈ 2 h → 9). El pes ×${VERY_HARD_WEIGHT} i l'escala són criteri de l'equip; els betablocadors o la disautonomia poden alterar les zones de freqüència.</p>
+    ${
+      watchCount
+        ? `<p><b>Dades del rellotge.</b> En aquest període, ${watchCount} són el que va suggerir el rellotge i el pacient va acceptar sense canviar-ho. Són estimacions del rellotge (Health Connect), no la valoració del pacient: poden fallar si el rellotge no es porta prou o no detecta bé el son, i el model les tracta igual que les respostes a mà.</p>`
+        : ''
+    }
+    ${
+      watchSleep
+        ? `<p><b>Puntuació de son del rellotge.</b> De 0 a 100, pròpia de l'app: 70 punts per la durada (plena entre ${SCORE.duration.minHours} i ${SCORE.duration.maxHours} h, ${SCORE.duration.minHours}–${SCORE.duration.maxHoursFrom65} h a partir de 65 anys, 0 amb ${SCORE.duration.zeroAtHours} h o menys; rangs de la National Sleep Foundation) i 30 per la continuïtat, perquè a l'EM el son sobretot es fragmenta: temps despert després d'adormir-se (${SCORE.waso.points} punts; plens fins a ${SCORE.waso.goodMin} min, cap a ${SCORE.waso.zeroAtMin} min), despertars de més de ${SCORE.awakenings.minLengthMin} min (${SCORE.awakenings.points}; plens amb ${SCORE.awakenings.good}, cap amb ${SCORE.awakenings.zeroAt}) i eficiència (${SCORE.efficiency.points}; plena des del ${SCORE.efficiency.good * 100} %, cap al ${SCORE.efficiency.zeroAt * 100} %). Si el rellotge no registra fases, només compta la durada. La resposta suggerida (0–10) és la puntuació dividida per 10. Els pesos són criteri de l'equip, no una escala validada.</p>`
+        : ''
+    }
+    ${
+      watchActivity
+        ? `<p><b>Activitat intensa del rellotge.</b> Minuts d'esforç dur = minuts vigorosos (${HRR_BANDS.vigorous * 100}–${HRR_BANDS.veryHard * 100 - 1} % de la reserva de freqüència cardíaca) + ${VERY_HARD_WEIGHT} × minuts molt intensos (≥ ${HRR_BANDS.veryHard * 100} %), amb FC màxima = 208 − 0,7 × edat (Tanaka) i FC de repòs = mediana durant el son de les últimes 28 nits; l'activitat lleu i moderada no compta. Sense freqüència cardíaca útil, compten els entrenaments vigorosos registrats (córrer, nedar…). ${GOOD_HARD_MIN} minuts, una sessió com les de les guies d'exercici en EM, equivalen a 5/10, i cada vegada que es doblen sumen 2 punts (≈ 60 min → 7, ≈ 2 h → 9). El pes ×${VERY_HARD_WEIGHT} i l'escala són criteri de l'equip; els betablocadors o la disautonomia poden alterar les zones de freqüència.</p>`
+        : ''
+    }
     <p><b>Limitacions.</b> Són associacions, no causes. La temperatura ambient només és una aproximació de la temperatura corporal. Els efectes amb pocs dies observats són menys fiables.</p>
     <p><b>Model.</b> Model interpretable (sense caixes negres) amb set factors: fatiga del dia anterior, calor, fred, canvis bruscos de temperatura, son, estrès i activitat física. Cada efecte és un coeficient que es pot llegir directament i s'ajusta a mesura que el pacient acumula dies de registre.</p>
   </div>
