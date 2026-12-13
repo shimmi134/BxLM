@@ -74,6 +74,9 @@ const QUESTIONS: {
 
 export default function TodayScreen() {
   const { ready, today, todayCheckIn } = useAppData();
+  // The day whose check-in is being changed (the form opens again with its answers); null = not editing.
+  const [editingDay, setEditingDay] = useState<string | null>(null);
+  const editing = !!todayCheckIn && editingDay === today;
 
   if (!ready) {
     return (
@@ -85,7 +88,15 @@ export default function TodayScreen() {
 
   return (
     <Screen title="Avui">
-      {todayCheckIn ? <DoneView checkIn={todayCheckIn} /> : <CheckInForm key={today} />}
+      {todayCheckIn && !editing ? (
+        <DoneView checkIn={todayCheckIn} onEdit={() => setEditingDay(today)} />
+      ) : (
+        <CheckInForm
+          key={`${today}-${editing}`}
+          initial={editing ? todayCheckIn : undefined}
+          onDone={() => setEditingDay(null)}
+        />
+      )}
       <HealthCard />
     </Screen>
   );
@@ -109,7 +120,7 @@ function watchHint(field: Field, suggestion: WatchSuggestion): string | undefine
   return undefined;
 }
 
-function CheckInForm() {
+function CheckInForm({ initial, onDone }: { /** Today's check-in, when it is being changed. */ initial?: CheckIn; onDone: () => void }) {
   const { submitCheckIn, health, today } = useAppData();
   // What the watch suggests for sleep and activity (only with Health Connect on). It fills in those questions until the
   // person moves the slider; the person's answer is what is saved.
@@ -118,17 +129,17 @@ function CheckInForm() {
     [health.enabled, health.log, today, health.age],
   );
   const [touched, setTouched] = useState<Record<Field, number | null>>({
-    fatigue: null,
-    stress: null,
-    sleep: null,
-    activity: null,
+    fatigue: initial?.fatigue ?? null,
+    stress: initial?.stress ?? null,
+    sleep: initial?.sleep ?? null,
+    activity: initial?.activity ?? null,
   });
   const suggested = (field: Field) =>
     field === 'sleep' ? suggestion.sleep?.value : field === 'activity' ? suggestion.activity?.value : undefined;
   const values = Object.fromEntries(
     QUESTIONS.map((q) => [q.field, touched[q.field] ?? suggested(q.field) ?? null]),
   ) as Record<Field, number | null>;
-  const [relapse, setRelapse] = useState<boolean | null>(null);
+  const [relapse, setRelapse] = useState<boolean | null>(initial ? !!initial.relapseSymptoms : null);
   const [sending, setSending] = useState(false);
   const missing = Object.values(values).filter((v) => v === null).length + (relapse === null ? 1 : 0);
 
@@ -136,16 +147,20 @@ function CheckInForm() {
     if (sending) return false;
     setSending(true);
     const accepted = (['sleep', 'activity'] as const).filter((f) => suggested(f) !== undefined && answers[f] === suggested(f));
-    const ok = await submitCheckIn({
-      ...answers,
-      relapseSymptoms,
-      source,
-      ...(suggestion.sleep || suggestion.activity ? { watch: { ...suggestion, accepted } } : {}),
-    });
+    const ok = await submitCheckIn(
+      {
+        ...answers,
+        relapseSymptoms,
+        source,
+        ...(suggestion.sleep || suggestion.activity ? { watch: { ...suggestion, accepted } } : {}),
+      },
+      { edit: !!initial },
+    );
     if (ok && Platform.OS !== 'web') {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     }
     setSending(false);
+    if (ok) onDone();
     return ok;
   };
 
@@ -219,17 +234,17 @@ function CheckInForm() {
 
       <View style={styles.submit}>
         <Button
-          title={sending ? 'Enviant…' : "Envia el registre d'avui"}
+          title={sending ? 'Enviant…' : initial ? 'Desa els canvis' : "Envia el registre d'avui"}
           onPress={submit}
           disabled={missing > 0 || sending}
         />
+        {initial ? <Button title="Cancel·la" variant="plain" onPress={onDone} /> : null}
       </View>
     </>
   );
 }
 
-function DoneView({ checkIn }: { checkIn: CheckIn }) {
-  const { resetTodayCheckIn } = useAppData();
+function DoneView({ checkIn, onEdit }: { checkIn: CheckIn; onEdit: () => void }) {
   const [, setTick] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 30_000);
@@ -283,13 +298,12 @@ function DoneView({ checkIn }: { checkIn: CheckIn }) {
         </Card>
       </Section>
 
-      {__DEV__ ? (
-        <Button
-          variant="plain"
-          title="Esborra el registre d'avui (només en desenvolupament)"
-          onPress={resetTodayCheckIn}
-        />
-      ) : null}
+      <Button
+        title="Modifica el registre"
+        variant="tinted"
+        icon={{ ios: 'pencil', android: 'edit', web: 'edit' }}
+        onPress={onEdit}
+      />
     </>
   );
 }

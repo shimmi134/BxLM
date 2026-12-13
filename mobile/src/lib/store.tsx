@@ -83,9 +83,8 @@ export type AppData = {
   /** Demo mode: shows a simulated patient (120 days) so the model has something to learn from. Own data is kept. */
   demo: boolean;
   setDemo: (on: boolean) => void;
-  submitCheckIn: (values: Omit<CheckIn, 'date' | 'submittedAt'>) => Promise<boolean>;
-  /** Development helper: removes today's check-in so the form can be tested again. */
-  resetTodayCheckIn: () => Promise<void>;
+  /** Saves today's check-in. One per day: it is refused if today's exists, unless `edit` (the person changing their answers). */
+  submitCheckIn: (values: Omit<CheckIn, 'date' | 'submittedAt'>, options?: { edit?: boolean }) => Promise<boolean>;
   cost: CostData;
   updateCost: (updater: (prev: CostData) => CostData) => void;
   /** Null until the person accepts on first launch; nothing (not even the weather request) happens before. */
@@ -153,9 +152,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const submitCheckIn = useCallback<AppData['submitCheckIn']>(
-    async (values) => {
+    async (values, options) => {
       const date = dayKey();
-      if (checkIns[date]) return false; // Only one check-in per day.
+      if (checkIns[date] && !options?.edit) return false; // Only one check-in per day; it can be changed, not repeated.
       const entry: CheckIn = { ...values, date, submittedAt: new Date().toISOString() };
       const next = { ...checkIns, [date]: entry };
       setCheckIns(next);
@@ -165,14 +164,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     },
     [checkIns],
   );
-
-  const resetTodayCheckIn = useCallback(async () => {
-    const date = dayKey();
-    const next = { ...checkIns };
-    delete next[date];
-    setCheckIns(next);
-    await EncryptedStorage.setItem(CHECKINS_KEY, JSON.stringify(next));
-  }, [checkIns]);
 
   const updateCost = useCallback<AppData['updateCost']>((updater) => {
     setCost((prev) => {
@@ -245,7 +236,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       checkIns: effectiveCheckIns,
       todayCheckIn: checkIns[today],
       submitCheckIn,
-      resetTodayCheckIn,
       weatherLog,
       weather,
       recordWeather,
@@ -265,7 +255,6 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       effectiveCheckIns,
       checkIns,
       submitCheckIn,
-      resetTodayCheckIn,
       weatherLog,
       weather,
       recordWeather,

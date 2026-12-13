@@ -263,4 +263,5 @@ toggles (see `docs/05-modelling-and-design.md` §5).
 
 - Tested in the browser (Expo web) and in Expo Go on a phone. The same custom tab bar is used on every platform
   (`src/components/app-tabs.tsx`).
-- In development builds the Avui tab shows "Esborra el registre d'avui" to test the form again; it is hidden in production.
+- Once today's check-in is sent, Avui shows "Modifica el registre": the form opens again with today's answers and "Desa els canvis"
+  overwrites them (still one check-in per day; the model and Historial use the new values).
