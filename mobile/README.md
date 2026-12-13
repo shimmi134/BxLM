@@ -194,6 +194,9 @@ npx eas-cli@latest build -p android --profile preview   # first time: let it cre
 ```
 
 Open the link it prints on the phone, install the APK (allow installing from the browser), open the app. It runs on its own (no Metro).
+Release builds are minified with R8: `app.json` (`expo-build-properties` → `extraProguardRules`) keeps JNA and Vosk (Mode veu's
+wake phrase) and ignores JNA's reference to `java.awt`, which doesn't exist on Android; without it the build stops at
+`minifyReleaseWithR8` ("Missing class java.awt.Component").
 Before trying it, turn on writing to Health Connect in the watch's own app (Samsung Health: Settings → Health Connect; Garmin Connect:
 needs Android 14+).
 

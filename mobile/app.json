@@ -75,7 +75,8 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "extraProguardRules": "-dontwarn java.awt.**\n-keep class com.sun.jna.* { *; }\n-keepclassmembers class * extends com.sun.jna.* { public *; }\n-keep class org.vosk.** { *; }"
           }
         }
       ],
